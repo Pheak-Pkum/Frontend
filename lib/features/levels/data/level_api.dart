@@ -1,30 +1,27 @@
 import 'dart:convert';
-import 'dart:io';
+
+import 'package:http/http.dart' as http;
 
 import '../../../core/config/api_config.dart';
 import '../domain/game_level.dart';
 
 class LevelApi {
-  LevelApi({HttpClient? client}) : _client = client ?? HttpClient();
+  LevelApi({http.Client? client}) : _client = client ?? http.Client();
 
-  final HttpClient _client;
+  final http.Client _client;
 
   Future<List<GameLevel>> fetchLevels() async {
     final uri = Uri.parse('${ApiConfig.baseUrl}/levels');
-    final request = await _client
-        .getUrl(uri)
-        .timeout(const Duration(seconds: 8));
-    final response = await request.close().timeout(const Duration(seconds: 8));
-    final body = await response.transform(utf8.decoder).join();
+    final response = await _client.get(uri).timeout(const Duration(seconds: 8));
 
-    if (response.statusCode != HttpStatus.ok) {
-      throw HttpException(
+    if (response.statusCode != 200) {
+      throw http.ClientException(
         'Unable to load levels (HTTP ${response.statusCode}).',
-        uri: uri,
+        uri,
       );
     }
 
-    final decoded = jsonDecode(body);
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! List) {
       throw const FormatException(
         'The levels endpoint must return a JSON list.',
@@ -41,5 +38,5 @@ class LevelApi {
         .toList(growable: false);
   }
 
-  void close() => _client.close(force: true);
+  void close() => _client.close();
 }
