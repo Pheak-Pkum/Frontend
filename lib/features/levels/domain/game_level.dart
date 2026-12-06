@@ -1,22 +1,82 @@
+class TilePiece {
+  const TilePiece({required this.char, this.isDependent = false});
+
+  final String char;
+  final bool isDependent;
+
+  factory TilePiece.fromJson(Map<String, dynamic> json) {
+    return TilePiece(
+      char: json['char'] as String,
+      isDependent: (json['is_dependent'] as bool?) ?? false,
+    );
+  }
+}
+
+class WordEntry {
+  const WordEntry({
+    required this.id,
+    required this.word,
+    required this.romanization,
+    required this.meaningKm,
+    required this.meaningEn,
+    required this.gradeLevel,
+  });
+
+  final String id;
+  final String word;
+  final String romanization;
+  final String meaningKm;
+  final String meaningEn;
+  final int gradeLevel;
+
+  factory WordEntry.fromJson(Map<String, dynamic> json) {
+    return WordEntry(
+      id: json['id'] as String,
+      word: json['word'] as String,
+      romanization: json['romanization'] as String,
+      meaningKm: json['meaning_km'] as String,
+      meaningEn: json['meaning_en'] as String,
+      gradeLevel: json['grade_level'] as int,
+    );
+  }
+}
+
 class GameLevel {
   const GameLevel({
     required this.id,
     required this.title,
     required this.difficulty,
     required this.pieceCount,
+    this.gridColumns = 9,
+    this.maxAddRows = 3,
+    this.targetScore = 900,
+    this.tiles = const [],
   });
 
   final int id;
   final String title;
   final String difficulty;
   final int pieceCount;
+  final int gridColumns;
+  final int maxAddRows;
+  final int targetScore;
+  final List<TilePiece> tiles;
 
   factory GameLevel.fromJson(Map<String, dynamic> json) {
+    final rawTiles = json['tiles'] as List<dynamic>?;
     return GameLevel(
       id: json['id'] as int,
       title: json['title'] as String,
       difficulty: json['difficulty'] as String,
       pieceCount: json['piece_count'] as int,
+      gridColumns: (json['grid_columns'] as int?) ?? 9,
+      maxAddRows: (json['max_add_rows'] as int?) ?? 3,
+      targetScore: (json['target_score'] as int?) ?? 900,
+      tiles: rawTiles != null
+          ? rawTiles
+                .map((e) => TilePiece.fromJson(e as Map<String, dynamic>))
+                .toList()
+          : const [],
     );
   }
 }
