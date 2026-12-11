@@ -6,8 +6,8 @@ class TilePiece {
 
   factory TilePiece.fromJson(Map<String, dynamic> json) {
     return TilePiece(
-      char: json['char'] as String,
-      isDependent: (json['is_dependent'] as bool?) ?? false,
+      char: json['char'] as String? ?? '',
+      isDependent: json['is_dependent'] as bool? ?? false,
     );
   }
 }
@@ -31,12 +31,12 @@ class WordEntry {
 
   factory WordEntry.fromJson(Map<String, dynamic> json) {
     return WordEntry(
-      id: json['id'] as String,
-      word: json['word'] as String,
-      romanization: json['romanization'] as String,
-      meaningKm: json['meaning_km'] as String,
-      meaningEn: json['meaning_en'] as String,
-      gradeLevel: json['grade_level'] as int,
+      id: json['id'] as String? ?? '',
+      word: json['word'] as String? ?? '',
+      romanization: json['romanization'] as String? ?? '',
+      meaningKm: json['meaning_km'] as String? ?? '',
+      meaningEn: json['meaning_en'] as String? ?? '',
+      gradeLevel: json['grade_level'] as int? ?? 1,
     );
   }
 }
@@ -47,9 +47,10 @@ class GameLevel {
     required this.title,
     required this.difficulty,
     required this.pieceCount,
+    this.timeLimitSeconds = 60,
     this.gridColumns = 9,
-    this.maxAddRows = 3,
-    this.targetScore = 900,
+    this.maxAddRows = 1,
+    this.targetScore = 600,
     this.tiles = const [],
   });
 
@@ -57,26 +58,26 @@ class GameLevel {
   final String title;
   final String difficulty;
   final int pieceCount;
+  final int timeLimitSeconds;
   final int gridColumns;
   final int maxAddRows;
   final int targetScore;
   final List<TilePiece> tiles;
 
   factory GameLevel.fromJson(Map<String, dynamic> json) {
-    final rawTiles = json['tiles'] as List<dynamic>?;
+    final rawTiles = json['tiles'] as List<dynamic>? ?? const [];
     return GameLevel(
       id: json['id'] as int,
-      title: json['title'] as String,
-      difficulty: json['difficulty'] as String,
-      pieceCount: json['piece_count'] as int,
-      gridColumns: (json['grid_columns'] as int?) ?? 9,
-      maxAddRows: (json['max_add_rows'] as int?) ?? 3,
-      targetScore: (json['target_score'] as int?) ?? 900,
-      tiles: rawTiles != null
-          ? rawTiles
-                .map((e) => TilePiece.fromJson(e as Map<String, dynamic>))
-                .toList()
-          : const [],
+      title: json['title'] as String? ?? 'Level ${json['id']}',
+      difficulty: json['difficulty'] as String? ?? 'Easy',
+      pieceCount: json['piece_count'] as int? ?? rawTiles.length,
+      timeLimitSeconds: json['time_limit_seconds'] as int? ?? 60,
+      gridColumns: json['grid_columns'] as int? ?? 9,
+      maxAddRows: json['max_add_rows'] as int? ?? 1,
+      targetScore: json['target_score'] as int? ?? 600,
+      tiles: rawTiles
+          .map((e) => TilePiece.fromJson(e as Map<String, dynamic>))
+          .toList(growable: false),
     );
   }
 }

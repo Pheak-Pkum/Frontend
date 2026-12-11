@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -21,9 +22,15 @@ class _BoardTile {
 }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.level, this.levelApi});
+  const GameScreen({
+    super.key,
+    required this.level,
+    this.hasNextLevel = false,
+    this.levelApi,
+  });
 
   final GameLevel level;
+  final bool hasNextLevel;
   final LevelApi? levelApi;
 
   @override
@@ -31,10 +38,15 @@ class GameScreen extends StatefulWidget {
 }
 
 class _GameScreenState extends State<GameScreen> {
-  // ◌
+  static const String _dottedCircle = '\u25CC'; // ◌
+  static const Set<String> _leftVowels = {'េ', 'ែ', 'ៃ', 'ោ', 'ៅ'};
 
   late final LevelApi _api;
   late final bool _ownsApi;
+
+  Timer? _timer;
+  int _secondsRemaining = 90;
+  bool _isGameOver = false;
 
   bool _isLoading = true;
   String? _error;
@@ -45,7 +57,8 @@ class _GameScreenState extends State<GameScreen> {
 
   int? _selectedIndex;
   List<int> _hintIndices = [];
-  int _addRowsRemaining = 3;
+  int _addRowsRemaining = 1;
+  int _hintsRemaining = 1;
   int _score = 0;
   WordEntry? _lastMatchedWord;
 
@@ -59,13 +72,43 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   void dispose() {
+    _timer?.cancel();
     if (_ownsApi) {
       _api.close();
     }
     super.dispose();
   }
 
+  void _startTimer(int seconds) {
+    _timer?.cancel();
+    _secondsRemaining = seconds;
+    _isGameOver = false;
+
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return;
+      if (_secondsRemaining <= 1) {
+        timer.cancel();
+        setState(() {
+          _secondsRemaining = 0;
+          _isGameOver = true;
+        });
+        _showTimeUpDialog();
+      } else {
+        setState(() {
+          _secondsRemaining--;
+        });
+      }
+    });
+  }
+
+  String get _formattedTime {
+    final mins = (_secondsRemaining ~/ 60).toString().padLeft(2, '0');
+    final secs = (_secondsRemaining % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
   Future<void> _initGame() async {
+    _timer?.cancel();
     setState(() {
       _isLoading = true;
       _error = null;
@@ -93,12 +136,15 @@ class _GameScreenState extends State<GameScreen> {
             .map((t) => _BoardTile(char: t.char, isDependent: t.isDependent))
             .toList();
         _addRowsRemaining = detail.maxAddRows;
+        _hintsRemaining = 1;
         _selectedIndex = null;
         _hintIndices = [];
         _score = 0;
         _lastMatchedWord = null;
         _isLoading = false;
       });
+
+      _startTimer(detail.timeLimitSeconds);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -112,8 +158,35 @@ class _GameScreenState extends State<GameScreen> {
     return input.replaceAll(RegExp(r'[\u200B-\u200D\uFEFF]'), '').trim();
   }
 
+  String _formatTileLabel(_BoardTile tile) {
+    if (!tile.isDependent) return tile.char;
+    // Left-side vowels show a tofu box with \u25CC on Windows; \u00A0 renders them cleanly
+    if (_leftVowels.contains(tile.char)) {
+      return '\u00A0${tile.char}';
+    }
+    return '$_dottedCircle${tile.char}';
+  }
+
+  /// Checks both A+B and B+A against the 60-word Khmer dictionary
+  WordEntry? _findMatchedWord(int idxA, int idxB) {
+    final forward = _cleanKhmer(_tiles[idxA].char + _tiles[idxB].char);
+    if (_dictionary.containsKey(forward)) return _dictionary[forward];
+
+    final reverse = _cleanKhmer(_tiles[idxB].char + _tiles[idxA].char);
+    if (_dictionary.containsKey(reverse)) return _dictionary[reverse];
+
+    return null;
+  }
+
+  /// True if two tiles form a valid Khmer word OR are identical tiles
+  bool _canPair(int idxA, int idxB) {
+    if (_findMatchedWord(idxA, idxB) != null) return true;
+    return _cleanKhmer(_tiles[idxA].char) == _cleanKhmer(_tiles[idxB].char) &&
+        _tiles[idxA].isDependent == _tiles[idxB].isDependent;
+  }
+
   void _onTileTap(int index) {
-    if (_tiles[index].cleared) return;
+    if (_isGameOver || _tiles[index].cleared) return;
 
     setState(() {
       _hintIndices = [];
@@ -132,90 +205,22 @@ class _GameScreenState extends State<GameScreen> {
       final idxB = index;
       _selectedIndex = null;
 
-      if (_isValidMatch(idxA, idxB)) {
-        final combined = _cleanKhmer(_tiles[idxA].char + _tiles[idxB].char);
+      if (_canPair(idxA, idxB)) {
+        final matchedWord = _findMatchedWord(idxA, idxB);
         _tiles[idxA].cleared = true;
         _tiles[idxB].cleared = true;
-        if (_dictionary.containsKey(combined)) {
-          _lastMatchedWord = _dictionary[combined];
+
+        if (matchedWord != null) {
+          _lastMatchedWord = matchedWord;
           _score += 100;
         } else {
           _score += 50;
         }
-        _collapseFullRows();
-        _checkLevelComplete();
-      }
 
-      if (_isPathClear(idxA, idxB) && _isValidMatch(idxA, idxB)) {
-        final combined = _cleanKhmer(_tiles[idxA].char + _tiles[idxB].char);
-        _tiles[idxA].cleared = true;
-        _tiles[idxB].cleared = true;
-        if (_dictionary.containsKey(combined)) {
-          _lastMatchedWord = _dictionary[combined];
-          _score += 100;
-        } else {
-          _score += 50; // Identical pair clear bonus
-        }
         _collapseFullRows();
         _checkLevelComplete();
       }
     });
-  }
-
-  bool _isPathClear(int idxA, int idxB) {
-    final cols = _level.gridColumns;
-    final low = min(idxA, idxB);
-    final high = max(idxA, idxB);
-
-    final rowA = low ~/ cols;
-    final colA = low % cols;
-    final rowB = high ~/ cols;
-    final colB = high % cols;
-
-    // 1. Horizontal
-    if (rowA == rowB && _areStepsClear(low, high, 1)) return true;
-
-    // 2. Vertical
-    if (colA == colB && _areStepsClear(low, high, cols)) return true;
-
-    // 3. Diagonal
-    final dRow = (rowB - rowA).abs();
-    final dCol = (colB - colA).abs();
-    if (dRow == dCol) {
-      final step = (colB > colA) ? (cols + 1) : (cols - 1);
-      if (_areStepsClear(low, high, step)) return true;
-    }
-
-    // 4. Line-Wrap (reading order)
-    if (_areStepsClear(low, high, 1)) return true;
-
-    return false;
-  }
-
-  bool _isValidMatch(int idxA, int idxB) {
-    final tileA = _tiles[idxA];
-    final tileB = _tiles[idxB];
-
-    // 1. Valid Khmer dictionary word (A + B)
-    final combined = _cleanKhmer(tileA.char + tileB.char);
-    if (_dictionary.containsKey(combined)) {
-      return true;
-    }
-
-    // 2. Identical tile pair (classic Number Match rule — prevents stranded tiles)
-    if (_cleanKhmer(tileA.char) == _cleanKhmer(tileB.char) &&
-        tileA.isDependent == tileB.isDependent) {
-      return true;
-    }
-
-    return false;
-  }
-
-  bool _areStepsClear(int start, int end, int step) {
-    for (int curr = start + step; curr < end; curr += step) {
-      if (!_tiles[curr].cleared) return false;
-    }
-    return true;
   }
 
   void _collapseFullRows() {
@@ -233,7 +238,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _addMoreRows() {
-    if (_addRowsRemaining <= 0) return;
+    if (_isGameOver || _addRowsRemaining <= 0) return;
     final activeClones = _tiles
         .where((t) => !t.cleared)
         .map((t) => t.copy())
@@ -248,14 +253,18 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _showHint() {
-    // 1. Prioritize valid Khmer dictionary words first
+    if (_isGameOver || _hintsRemaining <= 0) return;
+
+    // 1. Prioritize any valid Khmer dictionary word anywhere on the board
     for (int i = 0; i < _tiles.length; i++) {
       if (_tiles[i].cleared) continue;
-      for (int j = 0; j < _tiles.length; j++) {
-        if (i == j || _tiles[j].cleared) continue;
-        final combined = _cleanKhmer(_tiles[i].char + _tiles[j].char);
-        if (_dictionary.containsKey(combined)) {
-          setState(() => _hintIndices = [i, j]);
+      for (int j = i + 1; j < _tiles.length; j++) {
+        if (_tiles[j].cleared) continue;
+        if (_findMatchedWord(i, j) != null) {
+          setState(() {
+            _hintsRemaining--;
+            _hintIndices = [i, j];
+          });
           return;
         }
       }
@@ -266,8 +275,11 @@ class _GameScreenState extends State<GameScreen> {
       if (_tiles[i].cleared) continue;
       for (int j = i + 1; j < _tiles.length; j++) {
         if (_tiles[j].cleared) continue;
-        if (_isValidMatch(i, j)) {
-          setState(() => _hintIndices = [i, j]);
+        if (_canPair(i, j)) {
+          setState(() {
+            _hintsRemaining--;
+            _hintIndices = [i, j];
+          });
           return;
         }
       }
@@ -281,22 +293,69 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
+  void _showTimeUpDialog() {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Time's Up!"),
+        content: Text(
+          'You ran out of time on ${_level.title}.\nScore: $_score',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              Navigator.of(context).pop('timeout');
+            },
+            child: const Text('Back to Levels'),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              _initGame();
+            },
+            child: const Text('Try Again'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _checkLevelComplete() {
     if (_tiles.every((t) => t.cleared)) {
+      _timer?.cancel();
+      _isGameOver = true;
+      final timeBonus = _secondsRemaining * 5;
+      final totalScore = _score + timeBonus;
+
       showDialog<void>(
         context: context,
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
           title: const Text('Level Completed!'),
-          content: Text('You cleared ${_level.title} with $_score points.'),
+          content: Text(
+            'Cleared ${_level.title}!\n\n'
+            'Match Score: $_score\n'
+            'Time Bonus ($_secondsRemaining s): +$timeBonus\n'
+            'Total Score: $totalScore',
+          ),
           actions: [
-            FilledButton(
+            TextButton(
               onPressed: () {
                 Navigator.of(ctx).pop();
-                Navigator.of(context).pop();
+                Navigator.of(context).pop('completed');
               },
               child: const Text('Back to Levels'),
             ),
+            if (widget.hasNextLevel)
+              FilledButton(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  Navigator.of(context).pop('next');
+                },
+                child: const Text('Next Level'),
+              ),
           ],
         ),
       );
@@ -334,20 +393,50 @@ class _GameScreenState extends State<GameScreen> {
       );
     }
 
+    final isLowTime = _secondsRemaining <= 15;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(_level.title),
         actions: [
+          Container(
+            margin: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: isLowTime ? Colors.red.shade100 : Colors.blueGrey.shade50,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isLowTime ? Colors.red : Colors.blueGrey.shade200,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.timer_outlined,
+                  size: 16,
+                  color: isLowTime ? Colors.red : Colors.black87,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  _formattedTime,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: isLowTime ? Colors.red : Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+          ),
           IconButton(
             onPressed: _initGame,
             tooltip: 'Restart level',
             icon: const Icon(Icons.replay_rounded),
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 16),
+            padding: const EdgeInsets.only(right: 14),
             child: Center(
               child: Text(
-                'Score: $_score',
+                '$_score pts',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -357,7 +446,6 @@ class _GameScreenState extends State<GameScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Matched Khmer Word Discovery Banner
             if (_lastMatchedWord != null)
               Container(
                 width: double.infinity,
@@ -373,6 +461,11 @@ class _GameScreenState extends State<GameScreen> {
                     Text(
                       '${_lastMatchedWord!.word} (${_lastMatchedWord!.romanization})',
                       style: const TextStyle(
+                        fontFamily: 'Khmer OS Siemreap',
+                        fontFamilyFallback: [
+                          'Noto Sans Khmer',
+                          'Leelawadee UI',
+                        ],
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
                       ),
@@ -381,12 +474,17 @@ class _GameScreenState extends State<GameScreen> {
                     Text(
                       '${_lastMatchedWord!.meaningKm} — ${_lastMatchedWord!.meaningEn}',
                       textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontFamily: 'Khmer OS Siemreap',
+                        fontFamilyFallback: [
+                          'Noto Sans Khmer',
+                          'Leelawadee UI',
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-
-            // 9-Column Grid
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(8.0),
@@ -401,9 +499,7 @@ class _GameScreenState extends State<GameScreen> {
                     final tile = _tiles[index];
                     final isSelected = _selectedIndex == index;
                     final isHinted = _hintIndices.contains(index);
-                    final label = tile.isDependent
-                        ? '\u00A0${tile.char}'
-                        : tile.char;
+                    final label = _formatTileLabel(tile);
 
                     Color bgColor = Colors.white;
                     Color borderColor = Colors.grey.shade400;
@@ -452,8 +548,6 @@ class _GameScreenState extends State<GameScreen> {
                 ),
               ),
             ),
-
-            // Bottom Controls
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               child: Row(
