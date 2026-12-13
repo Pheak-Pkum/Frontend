@@ -1,93 +1,17 @@
 import 'package:frontend/features/levels/domain/game_level.dart';
 
-class TilePiece {
-  const TilePiece({
-    required this.id,
-    required this.char,
-    required this.isDependent,
-    required this.wordId,
-    required this.pairKey,
-    this.isMatched = false,
-    this.isSelected = false,
-    this.isRevealed = false,
-  });
-
-  final int id;
-  final String char;
-  final bool isDependent;
-  final String wordId;
-  final String pairKey;
-  final bool isMatched;
-  final bool isSelected;
-  final bool isRevealed;
-
-  TilePiece copyWith({
-    int? id,
-    String? char,
-    bool? isDependent,
-    String? wordId,
-    String? pairKey,
-    bool? isMatched,
-    bool? isSelected,
-    bool? isRevealed,
-  }) {
-    return TilePiece(
-      id: id ?? this.id,
-      char: char ?? this.char,
-      isDependent: isDependent ?? this.isDependent,
-      wordId: wordId ?? this.wordId,
-      pairKey: pairKey ?? this.pairKey,
-      isMatched: isMatched ?? this.isMatched,
-      isSelected: isSelected ?? this.isSelected,
-      isRevealed: isRevealed ?? this.isRevealed,
-    );
-  }
-
-  factory TilePiece.fromJson(Map<String, dynamic> json) {
-    return TilePiece(
-      id: json['id'] as int? ?? 0,
-      char: json['char'] as String? ?? '',
-      isDependent: json['is_dependent'] as bool? ?? false,
-      wordId: json['word_id'] as String? ?? '',
-      pairKey: json['pair_key'] as String? ?? '',
-      isMatched: json['is_matched'] as bool? ?? false,
-      isSelected: json['is_selected'] as bool? ?? false,
-      isRevealed: json['is_revealed'] as bool? ?? false,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'char': char,
-      'is_dependent': isDependent,
-      'word_id': wordId,
-      'pair_key': pairKey,
-      'is_matched': isMatched,
-      'is_selected': isSelected,
-      'is_revealed': isRevealed,
-    };
-  }
-}
-
 class GameLevelDetail extends GameLevel {
   const GameLevelDetail({
     required super.id,
     required super.title,
     required super.difficulty,
     required super.pieceCount,
-    required this.timeLimitSeconds,
-    required this.gridColumns,
-    required this.maxAddRows,
-    required this.targetScore,
-    required this.tiles,
+    required super.timeLimitSeconds,
+    required super.gridColumns,
+    required super.maxAddRows,
+    required super.targetScore,
+    required super.tiles,
   });
-
-  final int timeLimitSeconds;
-  final int gridColumns;
-  final int maxAddRows;
-  final int targetScore;
-  final List<TilePiece> tiles;
 
   factory GameLevelDetail.fromJson(Map<String, dynamic> json) {
     return GameLevelDetail(

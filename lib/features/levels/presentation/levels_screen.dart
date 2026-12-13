@@ -17,6 +17,9 @@ class _LevelsScreenState extends State<LevelsScreen> {
   final LevelApi _levelApi = LevelApi();
   late Future<List<GameLevel>> _levels;
 
+  int _unlockedUpTo = 1;
+  final Set<int> _completedLevels = {};
+
   @override
   void initState() {
     super.initState();
@@ -39,12 +42,83 @@ class _LevelsScreenState extends State<LevelsScreen> {
     return widget.levelLoader?.call() ?? _levelApi.fetchLevels();
   }
 
+  Color _difficultyColor(String difficulty) {
+    switch (difficulty.toLowerCase()) {
+      case 'easy':
+        return Colors.green;
+      case 'medium':
+        return Colors.orange;
+      case 'hard':
+        return Colors.red;
+      default:
+        return Colors.blueGrey;
+    }
+  }
+
+  String _formatSeconds(int totalSeconds) {
+    final mins = (totalSeconds ~/ 60).toString().padLeft(2, '0');
+    final secs = (totalSeconds % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  Future<void> _openLevel(List<GameLevel> allLevels, int index) async {
+    final level = allLevels[index];
+    final nextLevel = (index + 1 < allLevels.length)
+        ? allLevels[index + 1]
+        : null;
+
+    final result = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (context) =>
+            GameScreen(level: level, hasNextLevel: nextLevel != null),
+      ),
+    );
+
+    if (!mounted) return;
+
+    if (result == 'completed' || result == 'next') {
+      setState(() {
+        _completedLevels.add(level.id);
+        if (level.id + 1 > _unlockedUpTo) {
+          _unlockedUpTo = level.id + 1;
+        }
+      });
+
+      if (result == 'next' && nextLevel != null) {
+        await _openLevel(allLevels, index + 1);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Matching Words'),
         actions: [
+          IconButton(
+            onPressed: () {
+              setState(() {
+                _unlockedUpTo = _unlockedUpTo >= 6 ? 1 : 6;
+              });
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    _unlockedUpTo >= 6
+                        ? 'Demo Mode: All levels unlocked'
+                        : 'Progression reset to Level 1',
+                  ),
+                  duration: const Duration(seconds: 1),
+                ),
+              );
+            },
+            tooltip: 'Toggle Unlock All (Demo)',
+            icon: Icon(
+              _unlockedUpTo >= 6
+                  ? Icons.lock_open_rounded
+                  : Icons.lock_outline_rounded,
+            ),
+          ),
           IconButton(
             onPressed: _reload,
             tooltip: 'Refresh levels',
@@ -59,11 +133,12 @@ class _LevelsScreenState extends State<LevelsScreen> {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
             }
+
             if (snapshot.hasError) {
               return _MessageState(
                 icon: Icons.cloud_off_rounded,
                 title: 'Could not load levels',
-                message: 'Check that the API is running. ${snapshot.error}',
+                message: 'Check that the API is running.\n${snapshot.error}',
                 actionLabel: 'Try again',
                 onAction: _reload,
               );
@@ -90,33 +165,115 @@ class _LevelsScreenState extends State<LevelsScreen> {
               );
             }
 
-            return ListView.separated(
-              padding: const EdgeInsets.all(20),
-              itemCount: levels.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final level = levels[index];
-                return Card(
-                  child: ListTile(
-                    leading: CircleAvatar(child: Text('${index + 1}')),
-                    title: Text(level.title),
-                    subtitle: Text(
-                      '${level.difficulty} · ${level.pieceCount} pieces',
-                    ),
-                    trailing: const Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      size: 16,
-                    ),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (context) => GameScreen(level: level),
+            return RefreshIndicator(
+              onRefresh: () async => _reload(),
+              child: ListView.separated(
+                padding: const EdgeInsets.all(20),
+                itemCount: levels.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final level = levels[index];
+                  final isUnlocked = level.id <= _unlockedUpTo;
+                  final isCompleted = _completedLevels.contains(level.id);
+                  final badgeColor = _difficultyColor(level.difficulty);
+
+                  return Opacity(
+                    opacity: isUnlocked ? 1.0 : 0.55,
+                    child: Card(
+                      elevation: isUnlocked ? 1.5 : 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
                         ),
-                      );
-                    },
-                  ),
-                );
-              },
+                        leading: CircleAvatar(
+                          backgroundColor: isCompleted
+                              ? Colors.green.shade100
+                              : isUnlocked
+                              ? null
+                              : Colors.grey.shade300,
+                          child: isCompleted
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  color: Colors.green,
+                                )
+                              : isUnlocked
+                              ? Text(
+                                  '${level.id}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.lock_rounded,
+                                  size: 18,
+                                  color: Colors.black54,
+                                ),
+                        ),
+                        title: Text(
+                          level.title,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: badgeColor.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  level.difficulty,
+                                  style: TextStyle(
+                                    color: badgeColor,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text('${level.pieceCount} tiles'),
+                              const SizedBox(width: 8),
+                              const Icon(Icons.timer_outlined, size: 14),
+                              const SizedBox(width: 3),
+                              Text(_formatSeconds(level.timeLimitSeconds)),
+                            ],
+                          ),
+                        ),
+                        trailing: Icon(
+                          isUnlocked
+                              ? Icons.arrow_forward_ios_rounded
+                              : Icons.lock_rounded,
+                          size: 16,
+                        ),
+                        onTap: () {
+                          if (!isUnlocked) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Complete Level ${level.id - 1} first to unlock!',
+                                ),
+                                duration: const Duration(seconds: 2),
+                              ),
+                            );
+                            return;
+                          }
+                          _openLevel(levels, index);
+                        },
+                      ),
+                    ),
+                  );
+                },
+              ),
             );
           },
         ),

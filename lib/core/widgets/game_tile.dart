@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../models/game_models.dart';
+import '../../features/levels/domain/game_level.dart';
 
 class GameTile extends StatelessWidget {
   const GameTile({
