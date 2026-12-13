@@ -1,12 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 
-import 'package:frontend/app/matching_words_app.dart';
 import 'package:frontend/features/levels/domain/game_level.dart';
+import 'package:frontend/features/levels/presentation/levels_screen.dart';
 
 void main() {
   testWidgets('shows an explicit empty-level state', (tester) async {
     await tester.pumpWidget(
-      MatchingWordsApp(levelLoader: () async => const <GameLevel>[]),
+      MaterialApp(
+        home: LevelsScreen(levelLoader: () async => const <GameLevel>[]),
+      ),
     );
     await tester.pumpAndSettle();
 
