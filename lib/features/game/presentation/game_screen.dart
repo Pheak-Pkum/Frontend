@@ -3,8 +3,14 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../models/game_models.dart';
 import '../../levels/data/level_api.dart';
 import '../../levels/domain/game_level.dart';
+import '../../progress/presentation/widgets/level_result_dialog.dart';
+
+/// Saves a finished game and resolves to the server's response, or null when the
+/// result could not be saved (for example the player is not signed in).
+typedef ResultSaver = Future<Map<String, dynamic>?> Function(GameResult result);
 
 class _BoardTile {
   _BoardTile({
@@ -27,11 +33,15 @@ class GameScreen extends StatefulWidget {
     required this.level,
     this.hasNextLevel = false,
     this.levelApi,
+    this.onResult,
   });
 
   final GameLevel level;
   final bool hasNextLevel;
   final LevelApi? levelApi;
+
+  /// Called once when a level is cleared or time runs out.
+  final ResultSaver? onResult;
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -60,6 +70,7 @@ class _GameScreenState extends State<GameScreen> {
   int _addRowsRemaining = 1;
   int _hintsRemaining = 1;
   int _score = 0;
+  int _pairsMatched = 0;
   WordEntry? _lastMatchedWord;
 
   @override
@@ -140,6 +151,7 @@ class _GameScreenState extends State<GameScreen> {
         _selectedIndex = null;
         _hintIndices = [];
         _score = 0;
+        _pairsMatched = 0;
         _lastMatchedWord = null;
         _isLoading = false;
       });
@@ -209,6 +221,7 @@ class _GameScreenState extends State<GameScreen> {
         final matchedWord = _findMatchedWord(idxA, idxB);
         _tiles[idxA].cleared = true;
         _tiles[idxB].cleared = true;
+        _pairsMatched++;
 
         if (matchedWord != null) {
           _lastMatchedWord = matchedWord;
@@ -293,33 +306,68 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  void _showTimeUpDialog() {
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: const Text("Time's Up!"),
-        content: Text(
-          'You ran out of time on ${_level.title}.\nScore: $_score',
+  /// Reports the finished game to the backend. Null when no saver was provided.
+  Future<Map<String, dynamic>?>? _saveResult({
+    required bool completed,
+    required int score,
+  }) {
+    final saver = widget.onResult;
+    if (saver == null) return null;
+
+    return saver(
+      GameResult(
+        levelId: _level.id,
+        score: score,
+        timeSpentSeconds: (_level.timeLimitSeconds - _secondsRemaining).clamp(
+          0,
+          _level.timeLimitSeconds,
         ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              Navigator.of(context).pop('timeout');
-            },
-            child: const Text('Back to Levels'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(ctx).pop();
-              _initGame();
-            },
-            child: const Text('Try Again'),
-          ),
-        ],
+        wordsMatched: _pairsMatched,
+        totalWords: _level.pieceCount ~/ 2,
+        isCompleted: completed,
+        isTargetReached: score >= _level.targetScore,
       ),
     );
+  }
+
+  /// Shows the score summary and acts on the button the player picks. The
+  /// screen still pops with 'completed', 'next' or 'timeout' as before.
+  Future<void> _showResult({
+    required bool completed,
+    required int timeBonus,
+    required Future<Map<String, dynamic>?>? saved,
+  }) async {
+    final action = await showLevelResultDialog(
+      context,
+      data: LevelResultData(
+        isWin: completed,
+        levelTitle: _level.title,
+        pairsMatched: _pairsMatched,
+        totalPairs: _level.pieceCount ~/ 2,
+        matchScore: _score,
+        timeBonus: timeBonus,
+        targetScore: _level.targetScore,
+      ),
+      hasNextLevel: widget.hasNextLevel,
+      saved: saved,
+    );
+    if (!mounted) return;
+
+    switch (action) {
+      case LevelResultAction.next:
+        Navigator.of(context).pop('next');
+      case LevelResultAction.back:
+        Navigator.of(context).pop(completed ? 'completed' : 'timeout');
+      case LevelResultAction.retry:
+        _initGame();
+      case null:
+        break;
+    }
+  }
+
+  void _showTimeUpDialog() {
+    final saved = _saveResult(completed: false, score: _score);
+    unawaited(_showResult(completed: false, timeBonus: 0, saved: saved));
   }
 
   void _checkLevelComplete() {
@@ -327,37 +375,9 @@ class _GameScreenState extends State<GameScreen> {
       _timer?.cancel();
       _isGameOver = true;
       final timeBonus = _secondsRemaining * 5;
-      final totalScore = _score + timeBonus;
-
-      showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Level Completed!'),
-          content: Text(
-            'Cleared ${_level.title}!\n\n'
-            'Match Score: $_score\n'
-            'Time Bonus ($_secondsRemaining s): +$timeBonus\n'
-            'Total Score: $totalScore',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(ctx).pop();
-                Navigator.of(context).pop('completed');
-              },
-              child: const Text('Back to Levels'),
-            ),
-            if (widget.hasNextLevel)
-              FilledButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  Navigator.of(context).pop('next');
-                },
-                child: const Text('Next Level'),
-              ),
-          ],
-        ),
+      final saved = _saveResult(completed: true, score: _score + timeBonus);
+      unawaited(
+        _showResult(completed: true, timeBonus: timeBonus, saved: saved),
       );
     }
   }

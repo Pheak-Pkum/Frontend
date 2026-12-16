@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../../models/game_models.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/game_provider.dart';
+import '../../../providers/progress_provider.dart';
 import '../../game/presentation/game_screen.dart';
+import '../../progress/presentation/widgets/level_progress_line.dart';
 import '../data/level_api.dart';
 import '../domain/game_level.dart';
 
@@ -24,6 +30,22 @@ class _LevelsScreenState extends State<LevelsScreen> {
   void initState() {
     super.initState();
     _levels = _fetchLevels();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshProgress());
+  }
+
+  /// Pulls the signed-in player's saved progress (stars, best scores, unlocks).
+  /// The providers are optional so the screen also works on its own.
+  void _refreshProgress() {
+    if (!mounted) return;
+    final auth = context.read<AuthProvider?>();
+    final progress = context.read<ProgressProvider?>();
+    if (auth == null || progress == null) return;
+
+    if (auth.isAuthenticated) {
+      progress.loadProgress();
+    } else {
+      progress.clear();
+    }
   }
 
   @override
@@ -61,6 +83,18 @@ class _LevelsScreenState extends State<LevelsScreen> {
     return '$mins:$secs';
   }
 
+  /// Saves a finished game to the signed-in player's account. Guests play
+  /// without saving, so they get null.
+  Future<Map<String, dynamic>?> _saveResult(GameResult result) async {
+    if (!context.read<AuthProvider>().isAuthenticated) return null;
+    final response = await context.read<GameProvider>().saveResult(result);
+    if (response != null && mounted) {
+      // Refresh stars, best scores and unlocks now that the result is stored.
+      context.read<ProgressProvider?>()?.loadProgress();
+    }
+    return response;
+  }
+
   Future<void> _openLevel(List<GameLevel> allLevels, int index) async {
     final level = allLevels[index];
     final nextLevel = (index + 1 < allLevels.length)
@@ -69,8 +103,11 @@ class _LevelsScreenState extends State<LevelsScreen> {
 
     final result = await Navigator.of(context).push<String>(
       MaterialPageRoute<String>(
-        builder: (context) =>
-            GameScreen(level: level, hasNextLevel: nextLevel != null),
+        builder: (context) => GameScreen(
+          level: level,
+          hasNextLevel: nextLevel != null,
+          onResult: _saveResult,
+        ),
       ),
     );
 
@@ -92,6 +129,8 @@ class _LevelsScreenState extends State<LevelsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final savedProgress = context.watch<ProgressProvider?>();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Matching Words'),
@@ -174,8 +213,12 @@ class _LevelsScreenState extends State<LevelsScreen> {
                     const SizedBox(height: 12),
                 itemBuilder: (context, index) {
                   final level = levels[index];
-                  final isUnlocked = level.id <= _unlockedUpTo;
-                  final isCompleted = _completedLevels.contains(level.id);
+                  final saved = savedProgress?.progressFor(level.id);
+                  final isUnlocked =
+                      level.id <= _unlockedUpTo || (saved?.isUnlocked ?? false);
+                  final isCompleted =
+                      _completedLevels.contains(level.id) ||
+                      (saved?.isCompleted ?? false);
                   final badgeColor = _difficultyColor(level.difficulty);
 
                   return Opacity(
@@ -218,36 +261,46 @@ class _LevelsScreenState extends State<LevelsScreen> {
                           level.title,
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
-                        subtitle: Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: badgeColor.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  level.difficulty,
-                                  style: TextStyle(
-                                    color: badgeColor,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: badgeColor.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      level.difficulty,
+                                      style: TextStyle(
+                                        color: badgeColor,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                  const SizedBox(width: 8),
+                                  Text('${level.pieceCount} tiles'),
+                                  const SizedBox(width: 8),
+                                  const Icon(Icons.timer_outlined, size: 14),
+                                  const SizedBox(width: 3),
+                                  Text(_formatSeconds(level.timeLimitSeconds)),
+                                ],
                               ),
-                              const SizedBox(width: 8),
-                              Text('${level.pieceCount} tiles'),
-                              const SizedBox(width: 8),
-                              const Icon(Icons.timer_outlined, size: 14),
-                              const SizedBox(width: 3),
-                              Text(_formatSeconds(level.timeLimitSeconds)),
-                            ],
-                          ),
+                            ),
+                            if (saved != null && saved.hasPlayed)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: LevelProgressLine(progress: saved),
+                              ),
+                          ],
                         ),
                         trailing: Icon(
                           isUnlocked

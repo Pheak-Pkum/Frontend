@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../core/config/api_config.dart';
 import '../core/network/api_client.dart';
 import '../core/network/auth_interceptor.dart';
+import '../features/levels/domain/game_level.dart';
 import '../models/game_models.dart';
 
 class GameService {
@@ -13,7 +14,10 @@ class GameService {
 
   final ApiClient _apiClient;
 
-  Future<List<GameLevelDetail>> getLevels() async {
+  /// The level list only carries summaries (no tiles, grid size or target), so
+  /// it is read with the lenient [GameLevel.fromJson]; [getLevelDetail] has the
+  /// full level.
+  Future<List<GameLevel>> getLevels() async {
     final response = await _apiClient.get('/levels');
 
     if (response.statusCode != 200) {
@@ -30,8 +34,7 @@ class GameService {
 
     return decoded
         .map(
-          (item) =>
-              GameLevelDetail.fromJson(Map<String, dynamic>.from(item as Map)),
+          (item) => GameLevel.fromJson(Map<String, dynamic>.from(item as Map)),
         )
         .toList(growable: false);
   }

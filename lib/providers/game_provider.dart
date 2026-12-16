@@ -14,6 +14,7 @@ class GameProvider extends ChangeNotifier {
 
   bool _isLoading = false;
   String? _error;
+  UserStats? _stats;
   List<GameLevel> _levels = [];
   GameLevelDetail? _currentLevel;
   List<TilePiece> _tiles = [];
@@ -27,6 +28,9 @@ class GameProvider extends ChangeNotifier {
 
   bool get isLoading => _isLoading;
   String? get error => _error;
+
+  /// The signed-in player's saved statistics, or null for guests / not loaded.
+  UserStats? get stats => _stats;
   List<GameLevel> get levels => _levels;
   GameLevelDetail? get currentLevel => _currentLevel;
   List<TilePiece> get tiles => _tiles;
@@ -52,6 +56,38 @@ class GameProvider extends ChangeNotifier {
       _setError(e.toString());
     } finally {
       _setLoading(false);
+    }
+  }
+
+  Future<void> loadStats() async {
+    try {
+      _stats = await _gameService.getUserStats();
+    } catch (_) {
+      // Guests and offline players simply have no saved stats to show.
+      _stats = null;
+    }
+    notifyListeners();
+  }
+
+  void clearStats() {
+    if (_stats == null) return;
+    _stats = null;
+    notifyListeners();
+  }
+
+  /// Saves a finished game for the signed-in player. Returns the server's
+  /// response (stars, XP, updated stats), or null when it could not be saved.
+  Future<Map<String, dynamic>?> saveResult(GameResult result) async {
+    try {
+      final response = await _gameService.submitResult(result);
+      final stats = response['stats'];
+      if (stats is Map) {
+        _stats = UserStats.fromJson(Map<String, dynamic>.from(stats));
+        notifyListeners();
+      }
+      return response;
+    } catch (_) {
+      return null;
     }
   }
 

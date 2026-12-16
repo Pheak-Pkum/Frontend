@@ -1,0 +1,182 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/features/game/presentation/game_screen.dart';
+import 'package:frontend/features/levels/data/level_api.dart';
+import 'package:frontend/features/levels/domain/game_level.dart';
+import 'package:frontend/models/game_models.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+/// One level with a single pair: tapping "ម" then "ក" spells the word "មក".
+LevelApi _singlePairApi() {
+  final client = MockClient((request) async {
+    final headers = {'content-type': 'application/json; charset=utf-8'};
+    if (request.url.path.endsWith('/levels/words')) {
+      return http.Response(
+        jsonEncode([
+          {
+            'id': 'w_001',
+            'word': 'មក',
+            'romanization': 'mok',
+            'meaning_km': 'មក',
+            'meaning_en': 'to come',
+            'grade_level': 1,
+          },
+        ]),
+        200,
+        headers: headers,
+      );
+    }
+    if (request.url.path.endsWith('/levels/1')) {
+      return http.Response(
+        jsonEncode({
+          'id': 1,
+          'title': 'Level 1',
+          'difficulty': 'Easy',
+          'piece_count': 2,
+          'time_limit_seconds': 60,
+          'grid_columns': 9,
+          'max_add_rows': 1,
+          'target_score': 100,
+          'tiles': [
+            {'char': 'ម', 'is_dependent': false},
+            {'char': 'ក', 'is_dependent': false},
+          ],
+        }),
+        200,
+        headers: headers,
+      );
+    }
+    return http.Response('not found', 404);
+  });
+  return LevelApi(client: client);
+}
+
+Future<void> _playLevel(
+  WidgetTester tester,
+  ResultSaver? onResult, {
+  bool hasNextLevel = false,
+  void Function(Object? result)? onPopped,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: ElevatedButton(
+              onPressed: () async {
+                final result = await Navigator.of(context).push<String>(
+                  MaterialPageRoute(
+                    builder: (_) => GameScreen(
+                      level: const GameLevel(
+                        id: 1,
+                        title: 'Level 1',
+                        difficulty: 'Easy',
+                        pieceCount: 2,
+                      ),
+                      hasNextLevel: hasNextLevel,
+                      levelApi: _singlePairApi(),
+                      onResult: onResult,
+                    ),
+                  ),
+                );
+                onPopped?.call(result);
+              },
+              child: const Text('play'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('play'));
+  await tester.pumpAndSettle();
+
+  await tester.tap(find.text('ម'));
+  await tester.pump();
+  await tester.tap(find.text('ក'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('submits the finished game and shows what it earned', (
+    tester,
+  ) async {
+    GameResult? submitted;
+
+    await _playLevel(tester, (result) async {
+      submitted = result;
+      return {'stars_earned': 3, 'xp_earned': 105, 'is_new_best': true};
+    });
+
+    expect(find.text('Level Completed!'), findsOneWidget);
+    expect(submitted, isNotNull);
+    expect(submitted!.levelId, 1);
+    expect(submitted!.isCompleted, isTrue);
+    expect(submitted!.wordsMatched, 1);
+    expect(submitted!.totalWords, 1);
+    // 100 for the dictionary word plus a time bonus for the seconds left.
+    expect(submitted!.score, greaterThan(100));
+    expect(submitted!.isTargetReached, isTrue);
+    expect(find.text('+105 XP saved'), findsOneWidget);
+    expect(find.text('New best!'), findsOneWidget);
+  });
+
+  testWidgets('shows the score breakdown from the real game', (tester) async {
+    await _playLevel(tester, null);
+
+    expect(find.text('Level Completed!'), findsOneWidget);
+    expect(find.text('Match score'), findsOneWidget);
+    expect(find.text('100'), findsOneWidget); // one dictionary word
+    expect(find.text('Time bonus'), findsOneWidget);
+    expect(find.text('Target reached'), findsOneWidget);
+  });
+
+  testWidgets('tells guests their progress was not saved', (tester) async {
+    await _playLevel(tester, (result) async => null);
+
+    expect(find.text('Level Completed!'), findsOneWidget);
+    expect(
+      find.text('Not saved · sign in to keep your scores'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('plays without a saver and shows no save status', (tester) async {
+    await _playLevel(tester, null);
+
+    expect(find.text('Level Completed!'), findsOneWidget);
+    expect(find.textContaining('Not saved'), findsNothing);
+    expect(find.text('Saving your progress…'), findsNothing);
+  });
+
+  testWidgets('"Back to Levels" leaves the game with "completed"', (
+    tester,
+  ) async {
+    Object? popped = 'unset';
+    await _playLevel(tester, null, onPopped: (result) => popped = result);
+
+    await tester.tap(find.text('Back to Levels'));
+    await tester.pumpAndSettle();
+
+    expect(popped, 'completed');
+    expect(find.text('play'), findsOneWidget);
+  });
+
+  testWidgets('"Next Level" leaves the game with "next"', (tester) async {
+    Object? popped = 'unset';
+    await _playLevel(
+      tester,
+      null,
+      hasNextLevel: true,
+      onPopped: (result) => popped = result,
+    );
+
+    await tester.tap(find.text('Next Level'));
+    await tester.pumpAndSettle();
+
+    expect(popped, 'next');
+  });
+}
