@@ -3,13 +3,13 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/custom_button.dart';
 import '../../../models/game_models.dart';
 import '../../levels/data/level_api.dart';
 import '../../levels/domain/game_level.dart';
 import '../../progress/presentation/widgets/level_result_dialog.dart';
 
-/// Saves a finished game and resolves to the server's response, or null when the
-/// result could not be saved (for example the player is not signed in).
 typedef ResultSaver = Future<Map<String, dynamic>?> Function(GameResult result);
 
 class _BoardTile {
@@ -110,12 +110,6 @@ class _GameScreenState extends State<GameScreen> {
         });
       }
     });
-  }
-
-  String get _formattedTime {
-    final mins = (_secondsRemaining ~/ 60).toString().padLeft(2, '0');
-    final secs = (_secondsRemaining % 60).toString().padLeft(2, '0');
-    return '$mins:$secs';
   }
 
   Future<void> _initGame() async {
@@ -375,10 +369,24 @@ class _GameScreenState extends State<GameScreen> {
       _timer?.cancel();
       _isGameOver = true;
       final timeBonus = _secondsRemaining * 5;
-      final saved = _saveResult(completed: true, score: _score + timeBonus);
+      final totalScore = _score + timeBonus;
+      final saved = _saveResult(completed: true, score: totalScore);
       unawaited(
         _showResult(completed: true, timeBonus: timeBonus, saved: saved),
       );
+    }
+  }
+
+  double _tileAngle(int index) {
+    switch (index % 4) {
+      case 0:
+        return -0.07; // -4 deg
+      case 1:
+        return 0.0;
+      case 2:
+        return 0.035; // +2 deg
+      default:
+        return -0.02;
     }
   }
 
@@ -386,14 +394,14 @@ class _GameScreenState extends State<GameScreen> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return Scaffold(
-        appBar: AppBar(title: Text(widget.level.title)),
+        backgroundColor: AppTheme.surface,
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     if (_error != null) {
       return Scaffold(
-        appBar: AppBar(title: Text(widget.level.title)),
+        backgroundColor: AppTheme.surface,
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -404,8 +412,13 @@ class _GameScreenState extends State<GameScreen> {
                   'Error loading level:\n$_error',
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 16),
-                FilledButton(onPressed: _initGame, child: const Text('Retry')),
+                const SizedBox(height: 24),
+                CustomButton(
+                  text: 'Retry',
+                  onPressed: _initGame,
+                  type: ButtonType.primary,
+                  width: 200,
+                ),
               ],
             ),
           ),
@@ -413,180 +426,207 @@ class _GameScreenState extends State<GameScreen> {
       );
     }
 
-    final isLowTime = _secondsRemaining <= 15;
-
     return Scaffold(
+      backgroundColor: AppTheme.surface,
       appBar: AppBar(
-        title: Text(_level.title),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: Text(
+          _level.title,
+          style: AppTheme.kText(
+            size: 20,
+            weight: FontWeight.w700,
+            color: AppTheme.ink,
+          ),
+        ),
+        centerTitle: true,
+        leading: IconButton(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.arrow_back_rounded, color: AppTheme.ink),
+        ),
         actions: [
+          IconButton(
+            onPressed: _initGame,
+            tooltip: 'Restart level',
+            icon: const Icon(Icons.replay_rounded, color: AppTheme.ink),
+          ),
+          const SizedBox(width: 8),
           Container(
-            margin: const EdgeInsets.symmetric(vertical: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: isLowTime ? Colors.red.shade100 : Colors.blueGrey.shade50,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isLowTime ? Colors.red : Colors.blueGrey.shade200,
-              ),
+              color: AppTheme.accentYellow,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: AppTheme.accentYellowDark.withValues(alpha: 0.5),
+                  offset: const Offset(0, 4),
+                  blurRadius: 0,
+                  spreadRadius: 0,
+                ),
+              ],
             ),
             child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.timer_outlined,
-                  size: 16,
-                  color: isLowTime ? Colors.red : Colors.black87,
-                ),
-                const SizedBox(width: 4),
+                const Icon(Icons.star_rounded, color: AppTheme.ink, size: 16),
+                const SizedBox(width: 6),
                 Text(
-                  _formattedTime,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: isLowTime ? Colors.red : Colors.black87,
+                  '$_score pts',
+                  style: AppTheme.kText(
+                    size: 14,
+                    weight: FontWeight.w700,
+                    color: AppTheme.ink,
                   ),
                 ),
               ],
             ),
           ),
-          IconButton(
-            onPressed: _initGame,
-            tooltip: 'Restart level',
-            icon: const Icon(Icons.replay_rounded),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(right: 14),
-            child: Center(
-              child: Text(
-                '$_score pts',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ),
+          const SizedBox(width: 12),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (_lastMatchedWord != null)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.teal.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.teal.shade300),
+      body: Container(
+        decoration: const BoxDecoration(gradient: AppTheme.screenGradient),
+        child: SafeArea(
+          child: Column(
+            children: [
+              if (_lastMatchedWord != null)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppTheme.secondaryLight),
+                    boxShadow: AppTheme.cardShadow,
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        '${_lastMatchedWord!.word} (${_lastMatchedWord!.romanization})',
+                        style: AppTheme.kText(
+                          size: 20,
+                          weight: FontWeight.w700,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${_lastMatchedWord!.meaningKm} — ${_lastMatchedWord!.meaningEn}',
+                        textAlign: TextAlign.center,
+                        style: AppTheme.kText(
+                          size: 13,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Column(
-                  children: [
-                    Text(
-                      '${_lastMatchedWord!.word} (${_lastMatchedWord!.romanization})',
-                      style: const TextStyle(
-                        fontFamily: 'Khmer OS Siemreap',
-                        fontFamilyFallback: [
-                          'Noto Sans Khmer',
-                          'Leelawadee UI',
-                        ],
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.all(8.0),
+                  child: GridView.builder(
+                    itemCount: _tiles.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: _level.gridColumns,
+                      crossAxisSpacing: 4,
+                      mainAxisSpacing: 4,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${_lastMatchedWord!.meaningKm} — ${_lastMatchedWord!.meaningEn}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontFamily: 'Khmer OS Siemreap',
-                        fontFamilyFallback: [
-                          'Noto Sans Khmer',
-                          'Leelawadee UI',
-                        ],
-                      ),
+                    itemBuilder: (context, index) {
+                      final tile = _tiles[index];
+                      final isSelected = _selectedIndex == index;
+                      final isHinted = _hintIndices.contains(index);
+                      final label = _formatTileLabel(tile);
+
+                      Color bgColor = Colors.white;
+                      Color borderColor = Colors.grey.shade400;
+                      if (tile.cleared) {
+                        bgColor = AppTheme.tileGrey;
+                        borderColor = AppTheme.secondaryLight;
+                      } else if (isSelected) {
+                        bgColor = AppTheme.secondary.withValues(alpha: 0.2);
+                        borderColor = AppTheme.secondary;
+                      } else if (isHinted) {
+                        bgColor = AppTheme.success.withValues(alpha: 0.15);
+                        borderColor = AppTheme.success;
+                      } else {
+                        // Colorful tiles based on index like the image
+                        final colorIndex = index % AppTheme.tileColors.length;
+                        bgColor = AppTheme.tileColors[colorIndex].withValues(
+                          alpha: 0.35,
+                        );
+                        borderColor = AppTheme.tileColors[colorIndex]
+                            .withValues(alpha: 0.6);
+                      }
+
+                      return Transform.rotate(
+                        angle: _tileAngle(index),
+                        child: GestureDetector(
+                          onTap: () => _onTileTap(index),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            decoration: BoxDecoration(
+                              color: bgColor,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: borderColor,
+                                width: (isSelected || isHinted) ? 2 : 1,
+                              ),
+                              boxShadow: tile.cleared
+                                  ? const []
+                                  : [
+                                      BoxShadow(
+                                        color: borderColor.withValues(
+                                          alpha: 0.55,
+                                        ),
+                                        offset: const Offset(0, 5),
+                                        blurRadius: 0,
+                                        spreadRadius: 0,
+                                      ),
+                                    ],
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              label,
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: tile.cleared
+                                    ? AppTheme.textSecondary
+                                    : AppTheme.ink,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    CustomButton(
+                      text: 'Add Rows ($_addRowsRemaining)',
+                      onPressed: _addRowsRemaining > 0 ? _addMoreRows : null,
+                      icon: Icons.add_rounded,
+                      type: ButtonType.secondary,
+                      width: 150,
+                    ),
+                    CustomButton(
+                      text: 'Hint',
+                      onPressed: _showHint,
+                      icon: Icons.lightbulb_outline_rounded,
+                      type: ButtonType.outline,
+                      width: 110,
                     ),
                   ],
                 ),
               ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(8.0),
-                child: GridView.builder(
-                  itemCount: _tiles.length,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: _level.gridColumns,
-                    crossAxisSpacing: 4,
-                    mainAxisSpacing: 4,
-                  ),
-                  itemBuilder: (context, index) {
-                    final tile = _tiles[index];
-                    final isSelected = _selectedIndex == index;
-                    final isHinted = _hintIndices.contains(index);
-                    final label = _formatTileLabel(tile);
-
-                    Color bgColor = Colors.white;
-                    Color borderColor = Colors.grey.shade400;
-                    if (tile.cleared) {
-                      bgColor = Colors.grey.shade200;
-                      borderColor = Colors.grey.shade300;
-                    } else if (isSelected) {
-                      bgColor = Colors.amber.shade200;
-                      borderColor = Colors.amber.shade800;
-                    } else if (isHinted) {
-                      bgColor = Colors.teal.shade100;
-                      borderColor = Colors.teal.shade700;
-                    }
-
-                    return GestureDetector(
-                      onTap: () => _onTileTap(index),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        decoration: BoxDecoration(
-                          color: bgColor,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: borderColor,
-                            width: (isSelected || isHinted) ? 2 : 1,
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          label,
-                          style: TextStyle(
-                            fontFamily: 'Khmer OS Siemreap',
-                            fontFamilyFallback: const [
-                              'Noto Sans Khmer',
-                              'Leelawadee UI',
-                            ],
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: tile.cleared
-                                ? Colors.grey.shade400
-                                : Colors.black87,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  FilledButton.icon(
-                    onPressed: _addRowsRemaining > 0 ? _addMoreRows : null,
-                    icon: const Icon(Icons.add_rounded),
-                    label: Text('Add Rows ($_addRowsRemaining)'),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: _showHint,
-                    icon: const Icon(Icons.lightbulb_outline_rounded),
-                    label: const Text('Hint'),
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

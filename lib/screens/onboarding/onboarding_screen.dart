@@ -16,7 +16,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   final List<OnboardingPage> _pages = [
     OnboardingPage(
-      title: 'Welcome to Pheakpkum',
+      title: 'Welcome to ពាក់ពាក្យ',
       description: 'Learn Khmer words through fun matching games',
       icon: Icons.school_rounded,
     ),
@@ -41,7 +41,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.bgTop,
       body: SafeArea(
         child: Column(
           children: [
@@ -70,7 +70,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         decoration: BoxDecoration(
                           color: _currentPage == index
                               ? AppTheme.primary
-                              : AppTheme.border,
+                              : AppTheme.secondaryLight,
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
@@ -126,7 +126,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           width: 120,
           height: 120,
           decoration: BoxDecoration(
-            color: AppTheme.primaryLight,
+            color: AppTheme.secondaryLight,
             borderRadius: BorderRadius.circular(30),
           ),
           child: Center(

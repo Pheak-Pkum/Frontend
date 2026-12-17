@@ -24,60 +24,75 @@ class CustomButton extends StatelessWidget {
   final IconData? icon;
   final TextStyle? textStyle;
 
+  static const double _kRadius = 16.0;
+  static const double _kShadow = 5.0; // chunky 3D bottom edge thickness
+
   @override
   Widget build(BuildContext context) {
-    final colorScheme = _getColorScheme(type);
-    final effectiveOnPressed = isLoading ? null : onPressed;
+    final scheme = _getColorScheme(type);
+    final disabled = isLoading || onPressed == null;
+    final bg = disabled ? scheme.background.withValues(alpha: 0.5) : scheme.background;
+    final fg = disabled ? scheme.foreground.withValues(alpha: 0.5) : scheme.foreground;
+
+    final hasShadow = type != ButtonType.outline && type != ButtonType.ghost;
 
     return SizedBox(
       width: width,
       height: height,
-      child: ElevatedButton(
-        onPressed: effectiveOnPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: colorScheme.background,
-          foregroundColor: colorScheme.foreground,
-          elevation: 0,
-          disabledBackgroundColor: colorScheme.background.withValues(
-            alpha: 0.5,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          padding: const EdgeInsets.symmetric(vertical: 16),
-        ),
-        child: isLoading
-            ? const SizedBox(
-                height: 20,
-                width: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation(Colors.white),
-                ),
-              )
-            : Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (icon != null) ...[
-                    Icon(icon, size: 20),
-                    const SizedBox(width: 12),
-                  ],
-                  Flexible(
-                    child: Text(
-                      text,
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      style:
-                          textStyle ??
-                          const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            fontFamily: 'Noto Sans Khmer',
-                          ),
+      child: IgnorePointer(
+        ignoring: disabled,
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(_kRadius),
+            border: type == ButtonType.outline
+                ? Border.all(color: AppTheme.primary, width: 1.5)
+                : null,
+            boxShadow: disabled || !hasShadow
+                ? const []
+                : [
+                    BoxShadow(
+                      color: AppTheme.darker(scheme.background).withValues(alpha: 0.4),
+                      offset: const Offset(0, _kShadow),
+                      blurRadius: 0,
+                      spreadRadius: 0,
                     ),
-                  ),
-                ],
+                  ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(_kRadius),
+              onTap: disabled ? null : onPressed,
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 20, color: fg),
+                      const SizedBox(width: 12),
+                    ],
+                    Flexible(
+                      child: Text(
+                        text,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: textStyle ??
+                            TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: fg,
+                              fontFamily: 'Noto Sans Khmer',
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -85,17 +100,17 @@ class CustomButton extends StatelessWidget {
   _ButtonColorScheme _getColorScheme(ButtonType type) {
     switch (type) {
       case ButtonType.primary:
-        return _ButtonColorScheme(AppTheme.primary, Colors.white);
+        return _ButtonColorScheme(AppTheme.primary, AppTheme.textOnColor);
       case ButtonType.secondary:
         return _ButtonColorScheme(AppTheme.secondary, AppTheme.ink);
       case ButtonType.success:
-        return _ButtonColorScheme(AppTheme.success, Colors.white);
+        return _ButtonColorScheme(AppTheme.success, AppTheme.textOnColor);
       case ButtonType.error:
-        return _ButtonColorScheme(AppTheme.error, Colors.white);
+        return _ButtonColorScheme(AppTheme.accentOrange, AppTheme.textOnColor);
       case ButtonType.outline:
-        return _ButtonColorScheme(Colors.transparent, AppTheme.primary);
+        return _ButtonColorScheme(AppTheme.surface, AppTheme.primary);
       case ButtonType.ghost:
-        return _ButtonColorScheme(Colors.transparent, AppTheme.textSecondary);
+        return _ButtonColorScheme(AppTheme.surface, AppTheme.textSecondary);
     }
   }
 }

@@ -4,9 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:frontend/core/theme/app_theme.dart';
 import 'package:frontend/features/home/presentation/widgets/app_nav_bar.dart';
 import 'package:frontend/features/progress/data/progress_service.dart';
 import 'package:frontend/providers/auth_provider.dart';
@@ -21,30 +19,7 @@ import 'helpers/test_support.dart';
 
 const _shotKey = ValueKey('shot');
 const _tabs = ['Home', 'Level', 'Ranking', 'Profile'];
-
-Future<void> _loadFonts() async {
-  Future<void> load(String family, List<String> paths) async {
-    final loader = FontLoader(family);
-    for (final path in paths) {
-      final bytes = File(path).readAsBytesSync();
-      loader.addFont(Future.value(ByteData.view(bytes.buffer)));
-    }
-    await loader.load();
-  }
-
-  const m = 'D:/Download/Flutter/bin/cache/artifacts/material_fonts';
-  await load('MaterialIcons', ['$m/materialicons-regular.otf']);
-  await load('Roboto', [
-    '$m/roboto-regular.ttf',
-    '$m/roboto-medium.ttf',
-    '$m/roboto-bold.ttf',
-    '$m/roboto-black.ttf',
-  ]);
-  await load('Noto Sans Khmer', [
-    'C:/Windows/Fonts/LeelawUI.ttf',
-    'C:/Windows/Fonts/LeelaUIb.ttf',
-  ]);
-}
+late Directory _shotDirectory;
 
 Future<void> _pumpShell(
   WidgetTester tester, {
@@ -90,7 +65,6 @@ Future<void> _pumpShell(
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.lightTheme(),
           routes: {'/login': (_) => const Scaffold(body: Text('Login'))},
           home: const HomeScreen(),
         ),
@@ -116,14 +90,20 @@ Future<void> _shot(WidgetTester tester, String name) async {
   await tester.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: 2);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    await File(
-      'd:/flutter_tmp/shots/$name.png',
-    ).writeAsBytes(data!.buffer.asUint8List());
+    await File('${_shotDirectory.path}/$name.png')
+        .writeAsBytes(data!.buffer.asUint8List());
   });
 }
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(() async {
+    _shotDirectory = await Directory.systemTemp.createTemp('pheakpkum-shots-');
+  });
+  tearDownAll(() async {
+    if (await _shotDirectory.exists()) {
+      await _shotDirectory.delete(recursive: true);
+    }
+  });
 
   const phone = Size(390, 844);
 

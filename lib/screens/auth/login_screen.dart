@@ -41,7 +41,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(authProvider.error ?? 'Unable to sign in'),
-          backgroundColor: AppTheme.error,
+          backgroundColor: AppTheme.accentOrange,
         ),
       );
     }
@@ -50,7 +50,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.bgTop,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -151,7 +151,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 24),
                   Row(
                     children: [
-                      const Expanded(child: Divider(color: AppTheme.border)),
+                      const Expanded(child: Divider(color: AppTheme.secondaryLight)),
                       const SizedBox(width: 12),
                       const Text(
                         'Or',
@@ -162,7 +162,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(child: Divider(color: AppTheme.border)),
+                      const Expanded(child: Divider(color: AppTheme.secondaryLight)),
                     ],
                   ),
                   const SizedBox(height: 24),

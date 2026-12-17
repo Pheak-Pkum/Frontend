@@ -15,6 +15,7 @@ import '../providers/progress_provider.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/register_screen.dart';
 import '../screens/home/home_screen.dart';
+import '../screens/loading/loading_screen.dart';
 import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/splash/splash_screen.dart';
 import '../services/auth_service.dart';
@@ -58,6 +59,7 @@ class MatchingWordsApp extends StatelessWidget {
         initialRoute: RouteNames.splash,
         routes: {
           RouteNames.splash: (context) => const SplashScreen(),
+          RouteNames.loading: (context) => const LoadingScreen(),
           RouteNames.onboarding: (context) => const OnboardingScreen(),
           RouteNames.login: (context) => const LoginScreen(),
           RouteNames.register: (context) => const RegisterScreen(),
