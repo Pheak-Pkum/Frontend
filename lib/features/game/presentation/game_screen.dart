@@ -550,7 +550,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _speakTarget() {
-    final word = _target;
+    final word = _lastMatchedWord;
     if (word == null) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -559,7 +559,7 @@ class _GameScreenState extends State<GameScreen> {
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
           content: Text(
-            '${word.romanization} — ${word.meaningEn}',
+            '${word.word} (${word.romanization}) — ${word.meaningEn}',
             style: AppTheme.kText(
               size: 14,
               weight: FontWeight.w600,
@@ -717,7 +717,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   Widget _targetCard() {
-    final word = _target;
+    final word = _lastMatchedWord;
     final totalPairs = _level.pieceCount ~/ 2;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
@@ -742,10 +742,17 @@ class _GameScreenState extends State<GameScreen> {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: AppTheme.primary,
+                color: word != null
+                    ? AppTheme.primary
+                    : const Color(0xFFD3E5F1),
                 borderRadius: BorderRadius.circular(14),
-                boxShadow: const [
-                  BoxShadow(color: AppTheme.primaryDark, offset: Offset(0, 3)),
+                boxShadow: [
+                  BoxShadow(
+                    color: word != null
+                        ? AppTheme.primaryDark
+                        : const Color(0xFFB7CEDE),
+                    offset: const Offset(0, 3),
+                  ),
                 ],
               ),
               child: const Icon(
@@ -757,30 +764,65 @@ class _GameScreenState extends State<GameScreen> {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'ពាក្យគោលដៅ',
-                  style: AppTheme.kText(
-                    size: 11,
-                    weight: FontWeight.w500,
-                    color: AppTheme.textSecondary,
+            child: word == null
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ពាក្យដែលបានផ្គូផ្គង',
+                        style: AppTheme.kText(
+                          size: 11,
+                          weight: FontWeight.w500,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                      Text(
+                        'ជ្រើសរើស ២ តួអក្សរដើម្បីផ្គូផ្គង',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.kText(
+                          size: 14,
+                          weight: FontWeight.w600,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ពាក្យដែលបានផ្គូផ្គង',
+                        style: AppTheme.kText(
+                          size: 11,
+                          weight: FontWeight.w500,
+                          color: AppTheme.textSecondary,
+                        ),
+                      ),
+                      Text(
+                        '${word.word} (${word.romanization})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.kText(
+                          size: 22,
+                          weight: FontWeight.w800,
+                          color: AppTheme.primary,
+                        ).copyWith(height: 1.15),
+                      ),
+                      Text(
+                        '${word.meaningKm} — ${word.meaningEn}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.kText(
+                          size: 12,
+                          weight: FontWeight.w500,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                Text(
-                  word?.word ?? '—',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.kText(
-                    size: 26,
-                    weight: FontWeight.w800,
-                    color: AppTheme.primary,
-                  ).copyWith(height: 1.15),
-                ),
-              ],
-            ),
           ),
+          const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(

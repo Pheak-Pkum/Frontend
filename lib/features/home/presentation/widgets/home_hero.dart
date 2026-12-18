@@ -142,7 +142,7 @@ class _BrandMark extends StatelessWidget {
         child: FittedBox(
           child: ExcludeSemantics(
             child: Text(
-              'ភាក់ពុះ',
+              'ពាក្យផ្គុំ',
               style: khmerText(
                 16,
                 weight: FontWeight.w800,

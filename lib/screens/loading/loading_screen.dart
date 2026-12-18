@@ -38,10 +38,15 @@ class _LoadingScreenState extends State<LoadingScreen>
           })
           ..forward();
 
-    // Resolve the stored session while the bar fills, then route accordingly.
-    context.read<AuthProvider>().checkAuthStatus().then((authenticated) {
-      _isAuthenticated = authenticated;
-      _maybeNavigate();
+    // Resolve the stored session after the first frame so notifyListeners()
+    // doesn't fire while Flutter is still building widgets.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      context.read<AuthProvider>().checkAuthStatus().then((authenticated) {
+        if (!mounted) return;
+        _isAuthenticated = authenticated;
+        _maybeNavigate();
+      });
     });
   }
 
@@ -295,7 +300,7 @@ class _LoadingScreenState extends State<LoadingScreen>
                         Padding(
                           padding: const EdgeInsets.only(top: 5),
                           child: _tile(
-                            text: 'ផ្ទុំ',
+                            text: 'ផ្គុំ',
                             fill: AppTheme.secondary,
                             edge: AppTheme.primary,
                             textColor: AppTheme.ink,

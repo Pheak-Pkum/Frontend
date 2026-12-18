@@ -69,7 +69,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     child: const Center(
                       child: Text(
-                        'ភាក់ពុះ',
+                        'ពាក្យផ្គុំ',
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.bold,

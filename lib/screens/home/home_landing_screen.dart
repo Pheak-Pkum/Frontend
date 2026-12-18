@@ -191,7 +191,7 @@ class _TitlePill extends StatelessWidget {
             star,
             const SizedBox(width: 10),
             Text(
-              'ពាក្យផ្ទុំ',
+              'ពាក្យផ្គុំ',
               style: AppTheme.kText(
                 size: 26,
                 weight: FontWeight.w800,

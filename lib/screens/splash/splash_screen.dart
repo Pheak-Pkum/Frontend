@@ -130,7 +130,7 @@ class _SplashScreenState extends State<SplashScreen>
               ],
             ),
             child: Text(
-              'ពាក្យផ្ទុំ',
+              'ពាក្យផ្គុំ',
               style: AppTheme.kText(
                 size: 20,
                 weight: FontWeight.w800,
