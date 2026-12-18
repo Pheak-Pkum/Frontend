@@ -1,7 +1,11 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
 
-import '../../core/theme/app_theme.dart';
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
 import '../../core/constants/app_constants.dart';
+import '../../core/theme/app_theme.dart';
+import '../../providers/auth_provider.dart';
 
 class LoadingScreen extends StatefulWidget {
   const LoadingScreen({super.key});
@@ -11,27 +15,48 @@ class LoadingScreen extends StatefulWidget {
 }
 
 class _LoadingScreenState extends State<LoadingScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _controller;
+  late final AnimationController _bob;
+  bool _animationDone = false;
+  bool? _isAuthenticated;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
+    _bob = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 3),
-    )
-      ..addStatusListener((status) {
-        if (status == AnimationStatus.completed && mounted) {
-          Navigator.of(context).pushReplacementNamed('/home');
-        }
-      })
-      ..forward();
+      duration: const Duration(seconds: 4),
+    )..repeat();
+    _controller =
+        AnimationController(vsync: this, duration: const Duration(seconds: 3))
+          ..addStatusListener((status) {
+            if (status == AnimationStatus.completed) {
+              _animationDone = true;
+              _maybeNavigate();
+            }
+          })
+          ..forward();
+
+    // Resolve the stored session while the bar fills, then route accordingly.
+    context.read<AuthProvider>().checkAuthStatus().then((authenticated) {
+      _isAuthenticated = authenticated;
+      _maybeNavigate();
+    });
+  }
+
+  void _maybeNavigate() {
+    final authenticated = _isAuthenticated;
+    if (!mounted || !_animationDone || authenticated == null) return;
+    Navigator.of(context).pushReplacementNamed(
+      authenticated ? RouteNames.home : RouteNames.welcome,
+    );
   }
 
   @override
   void dispose() {
     _controller.dispose();
+    _bob.dispose();
     super.dispose();
   }
 
@@ -40,6 +65,23 @@ class _LoadingScreenState extends State<LoadingScreen>
     required Color fill,
     required Color textColor,
     double size = 52,
+    double phase = 0,
+  }) {
+    return AnimatedBuilder(
+      animation: _bob,
+      builder: (context, child) => Transform.translate(
+        offset: Offset(0, 6 * math.sin(_bob.value * 2 * math.pi + phase)),
+        child: child,
+      ),
+      child: _circleBody(char, fill: fill, textColor: textColor, size: size),
+    );
+  }
+
+  Widget _circleBody(
+    String char, {
+    required Color fill,
+    required Color textColor,
+    required double size,
   }) {
     return Container(
       width: size,
@@ -76,18 +118,18 @@ class _LoadingScreenState extends State<LoadingScreen>
     return Transform.rotate(
       angle: angle,
       child: Container(
-        width: 64,
-        height: 64,
+        width: 72,
+        height: 72,
         decoration: BoxDecoration(
           color: fill,
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: BorderRadius.circular(4),
           border: Border(bottom: BorderSide(color: edge, width: 6)),
         ),
         alignment: Alignment.center,
         child: Text(
           text,
           style: AppTheme.kText(
-            size: 22,
+            size: 24,
             weight: FontWeight.bold,
             color: textColor,
           ),
@@ -96,16 +138,19 @@ class _LoadingScreenState extends State<LoadingScreen>
     );
   }
 
+  static const Color _brown = Color(0xFF8A4B12);
+  static const Color _olive = Color(0xFF7A6A12);
+
   Widget _title() {
     final letters = [
       ('P', AppTheme.primary),
       ('H', AppTheme.secondary),
       ('E', AppTheme.accentOrange),
-      ('A', AppTheme.accentYellow),
+      ('A', _brown),
       ('K', AppTheme.primary),
-      ('P', AppTheme.secondary),
-      ('K', AppTheme.accentYellow),
-      ('U', AppTheme.accentOrange),
+      ('P', _brown),
+      ('K', AppTheme.secondary),
+      ('U', _olive),
       ('M', AppTheme.primary),
     ];
     return RichText(
@@ -166,9 +211,7 @@ class _LoadingScreenState extends State<LoadingScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: AppTheme.screenGradient,
-        ),
+        decoration: const BoxDecoration(gradient: AppTheme.screenGradient),
         child: Stack(
           children: [
             // Soft white glow behind the logo
@@ -191,32 +234,43 @@ class _LoadingScreenState extends State<LoadingScreen>
             Positioned(
               top: 55,
               left: 25,
-              child: _floatingCircle('ក',
-                  fill: AppTheme.circleWhite,
-                  textColor: AppTheme.primary.withValues(alpha: 0.7)),
+              child: _floatingCircle(
+                'ក',
+                fill: AppTheme.circleWhite,
+                textColor: AppTheme.primary.withValues(alpha: 0.7),
+              ),
             ),
             Positioned(
               top: 90,
               right: 25,
-              child: _floatingCircle('ព',
-                  size: 46,
-                  fill: AppTheme.circlePaleYellow,
-                  textColor: AppTheme.accentOrange.withValues(alpha: 0.7)),
+              child: _floatingCircle(
+                'ព',
+                size: 46,
+                phase: 1.5,
+                fill: AppTheme.circlePaleYellow,
+                textColor: AppTheme.accentOrange.withValues(alpha: 0.7),
+              ),
             ),
             Positioned(
               bottom: 110,
               left: 40,
-              child: _floatingCircle('ស',
-                  fill: AppTheme.circlePalePeach,
-                  textColor: AppTheme.accentOrange.withValues(alpha: 0.5)),
+              child: _floatingCircle(
+                'ស',
+                phase: 3,
+                fill: AppTheme.circlePalePeach,
+                textColor: AppTheme.accentOrange.withValues(alpha: 0.5),
+              ),
             ),
             Positioned(
               bottom: 65,
               right: 28,
-              child: _floatingCircle('ខ',
-                  size: 58,
-                  fill: AppTheme.circleWhite,
-                  textColor: AppTheme.primary.withValues(alpha: 0.7)),
+              child: _floatingCircle(
+                'ខ',
+                size: 58,
+                phase: 4.5,
+                fill: AppTheme.circleWhite,
+                textColor: AppTheme.primary.withValues(alpha: 0.7),
+              ),
             ),
 
             // Logo + title

@@ -31,8 +31,12 @@ class CustomButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = _getColorScheme(type);
     final disabled = isLoading || onPressed == null;
-    final bg = disabled ? scheme.background.withValues(alpha: 0.5) : scheme.background;
-    final fg = disabled ? scheme.foreground.withValues(alpha: 0.5) : scheme.foreground;
+    final bg = disabled
+        ? scheme.background.withValues(alpha: 0.5)
+        : scheme.background;
+    final fg = disabled
+        ? scheme.foreground.withValues(alpha: 0.5)
+        : scheme.foreground;
 
     final hasShadow = type != ButtonType.outline && type != ButtonType.ghost;
 
@@ -53,7 +57,8 @@ class CustomButton extends StatelessWidget {
                 ? const []
                 : [
                     BoxShadow(
-                      color: AppTheme.darker(scheme.background).withValues(alpha: 0.4),
+                      color: AppTheme.darker(scheme.background)
+                          .withValues(alpha: 0.4),
                       offset: const Offset(0, _kShadow),
                       blurRadius: 0,
                       spreadRadius: 0,
@@ -78,7 +83,8 @@ class CustomButton extends StatelessWidget {
                         text,
                         textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
-                        style: textStyle ??
+                        style:
+                            textStyle ??
                             TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,

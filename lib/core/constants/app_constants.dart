@@ -46,7 +46,8 @@ class AppStrings {
   static const String gameShuffle = 'បិទ';
   static const String gameTimeUp = 'របៀបអាប់អរណ៍!';
   static const String gameLevelComplete = 'កំពុងកំណត់!';
-  static const String gameLevelCompleteSubtitle = 'Level 1 Complete! • ល្អ 9 នាក់បានខ្លួន!';
+  static const String gameLevelCompleteSubtitle =
+      'Level 1 Complete! • ល្អ 9 នាក់បានខ្លួន!';
   static const String gameReplay = 'ល្បីឡើងវិញ (Replay)';
   static const String gameNext = 'លើកឡើងក្នុងក្រងរបៀប →';
 
@@ -77,11 +78,14 @@ class AppStrings {
 
   // Onboarding
   static const String onboardingWelcome = 'Welcome to ពាក់ពាក្យ';
-  static const String onboardingWelcomeDesc = 'Learn Khmer words through fun matching games';
+  static const String onboardingWelcomeDesc =
+      'Learn Khmer words through fun matching games';
   static const String onboardingMatch = 'Match Word Pieces';
-  static const String onboardingMatchDesc = 'Select two tiles that form a complete Khmer word';
+  static const String onboardingMatchDesc =
+      'Select two tiles that form a complete Khmer word';
   static const String onboardingProgress = 'Track Your Progress';
-  static const String onboardingProgressDesc = 'Earn stars, XP, and climb the leaderboard';
+  static const String onboardingProgressDesc =
+      'Earn stars, XP, and climb the leaderboard';
   static const String onboardingNext = 'Next';
   static const String onboardingGetStarted = 'Get Started';
 
@@ -95,7 +99,7 @@ class RouteNames {
   RouteNames._();
 
   static const String splash = '/';
-  static const String onboarding = '/onboarding';
+  static const String welcome = '/welcome';
   static const String login = '/login';
   static const String register = '/register';
   static const String home = '/home';

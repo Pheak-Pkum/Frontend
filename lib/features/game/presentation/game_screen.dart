@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../models/game_models.dart';
+import '../../home/presentation/widgets/app_nav_bar.dart';
 import '../../levels/data/level_api.dart';
 import '../../levels/domain/game_level.dart';
 import '../../progress/presentation/widgets/level_result_dialog.dart';
@@ -16,16 +17,61 @@ class _BoardTile {
   _BoardTile({
     required this.char,
     required this.isDependent,
+    this.style = 0,
     this.cleared = false,
   });
 
   final String char;
   final bool isDependent;
+
+  /// Index into the tile color palette (looks only, no effect on matching).
+  final int style;
   bool cleared;
 
-  _BoardTile copy() =>
-      _BoardTile(char: char, isDependent: isDependent, cleared: cleared);
+  _BoardTile copy() => _BoardTile(
+    char: char,
+    isDependent: isDependent,
+    style: style,
+    cleared: cleared,
+  );
 }
+
+/// The board as it was before a move, so the move can be undone.
+class _Snapshot {
+  _Snapshot({
+    required this.tiles,
+    required this.score,
+    required this.pairsMatched,
+    required this.addRowsRemaining,
+  });
+
+  final List<_BoardTile> tiles;
+  final int score;
+  final int pairsMatched;
+  final int addRowsRemaining;
+}
+
+/// Fill, bottom edge and letter color of a board tile.
+class _TileStyle {
+  const _TileStyle(this.fill, this.edge, this.ink);
+
+  final Color fill;
+  final Color edge;
+  final Color ink;
+}
+
+const List<_TileStyle> _tilePalette = [
+  _TileStyle(Color(0xFFCDE9FF), Color(0xFFA9D5F5), AppTheme.primary),
+  _TileStyle(Color(0xFFFFE29A), Color(0xFFF0C960), Color(0xFF6B4E00)),
+  _TileStyle(Color(0xFFF8DCCB), Color(0xFFEBC1A7), Color(0xFFB4500F)),
+  _TileStyle(Color(0xFFE3EAF0), Color(0xFFC6D1DB), Color(0xFF52606D)),
+  _TileStyle(Color(0xFFCDE9FF), Color(0xFFA9D5F5), AppTheme.ink),
+  _TileStyle(Color(0xFFFFE29A), Color(0xFFF0C960), AppTheme.ink),
+  _TileStyle(AppTheme.secondary, AppTheme.secondaryDark, Colors.white),
+  _TileStyle(AppTheme.accentYellow, AppTheme.accentYellowDark, AppTheme.ink),
+  _TileStyle(AppTheme.accentOrange, AppTheme.accentOrangeDark, Colors.white),
+  _TileStyle(Color(0xFFF8DCCB), Color(0xFFEBC1A7), AppTheme.ink),
+];
 
 class GameScreen extends StatefulWidget {
   const GameScreen({
@@ -67,6 +113,8 @@ class _GameScreenState extends State<GameScreen> {
 
   int? _selectedIndex;
   List<int> _hintIndices = [];
+  final List<_Snapshot> _history = [];
+  WordEntry? _target;
   int _addRowsRemaining = 1;
   int _hintsRemaining = 1;
   int _score = 0;
@@ -137,9 +185,15 @@ class _GameScreenState extends State<GameScreen> {
       setState(() {
         _level = detail;
         _dictionary = dictMap;
-        _tiles = detail.tiles
-            .map((t) => _BoardTile(char: t.char, isDependent: t.isDependent))
-            .toList();
+        _tiles = [
+          for (final (i, t) in detail.tiles.indexed)
+            _BoardTile(
+              char: t.char,
+              isDependent: t.isDependent,
+              style: (i * 7 + t.char.runes.first) % _tilePalette.length,
+            ),
+        ];
+        _history.clear();
         _addRowsRemaining = detail.maxAddRows;
         _hintsRemaining = 1;
         _selectedIndex = null;
@@ -148,6 +202,7 @@ class _GameScreenState extends State<GameScreen> {
         _pairsMatched = 0;
         _lastMatchedWord = null;
         _isLoading = false;
+        _refreshTarget();
       });
 
       _startTimer(detail.timeLimitSeconds);
@@ -212,6 +267,7 @@ class _GameScreenState extends State<GameScreen> {
       _selectedIndex = null;
 
       if (_canPair(idxA, idxB)) {
+        _remember();
         final matchedWord = _findMatchedWord(idxA, idxB);
         _tiles[idxA].cleared = true;
         _tiles[idxB].cleared = true;
@@ -225,13 +281,83 @@ class _GameScreenState extends State<GameScreen> {
         }
 
         _collapseFullRows();
+        _refreshTarget();
         _checkLevelComplete();
       }
     });
+    final word = _lastMatchedWord;
+    if (word != null && _selectedIndex == null && !_isGameOver) {
+      _showMatchedWord(word);
+    }
+  }
+
+  /// Number of board columns: the level's, up to 5 so tiles stay big.
+  int get _columns => min(_level.gridColumns, 5);
+
+  void _remember() {
+    _history.add(
+      _Snapshot(
+        tiles: [for (final t in _tiles) t.copy()],
+        score: _score,
+        pairsMatched: _pairsMatched,
+        addRowsRemaining: _addRowsRemaining,
+      ),
+    );
+  }
+
+  /// Takes back the last match or added rows.
+  void _undo() {
+    if (_isGameOver || _history.isEmpty) return;
+    final snapshot = _history.removeLast();
+    setState(() {
+      _tiles = snapshot.tiles;
+      _score = snapshot.score;
+      _pairsMatched = snapshot.pairsMatched;
+      _addRowsRemaining = snapshot.addRowsRemaining;
+      _selectedIndex = null;
+      _hintIndices = [];
+      _refreshTarget();
+    });
+  }
+
+  /// The word to look for: one that can be made from the tiles still on the
+  /// board. Keeps the current one while it is still possible.
+  void _refreshTarget() {
+    WordEntry? first;
+    for (var i = 0; i < _tiles.length; i++) {
+      if (_tiles[i].cleared) continue;
+      for (var j = i + 1; j < _tiles.length; j++) {
+        if (_tiles[j].cleared) continue;
+        final word = _findMatchedWord(i, j);
+        if (word == null) continue;
+        if (word.id == _target?.id) return;
+        first ??= word;
+      }
+    }
+    _target = first;
+  }
+
+  void _showMatchedWord(WordEntry word) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+          content: Text(
+            '${word.word} (${word.romanization}) — ${word.meaningEn}',
+            style: AppTheme.kText(
+              size: 14,
+              weight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      );
   }
 
   void _collapseFullRows() {
-    final cols = _level.gridColumns;
+    final cols = _columns;
     final remaining = <_BoardTile>[];
     for (int rStart = 0; rStart < _tiles.length; rStart += cols) {
       final end = min(rStart + cols, _tiles.length);
@@ -253,9 +379,11 @@ class _GameScreenState extends State<GameScreen> {
     if (activeClones.isEmpty) return;
 
     setState(() {
+      _remember();
       _addRowsRemaining--;
       _tiles.addAll(activeClones);
       _hintIndices = [];
+      _refreshTarget();
     });
   }
 
@@ -377,31 +505,83 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
-  double _tileAngle(int index) {
-    switch (index % 4) {
-      case 0:
-        return -0.07; // -4 deg
-      case 1:
-        return 0.0;
-      case 2:
-        return 0.035; // +2 deg
-      default:
-        return -0.02;
-    }
+  static const String _khmerDigits = '០១២៣៤៥៦៧៨៩';
+
+  /// A number written with Khmer digits.
+  static String _km(int n) =>
+      n.toString().split('').map((d) => _khmerDigits[int.parse(d)]).join();
+
+  void _openSettings() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            ListTile(
+              leading: const Icon(Icons.replay_rounded, color: AppTheme.ink),
+              title: Text(
+                'Restart level',
+                style: AppTheme.kText(weight: FontWeight.w600),
+              ),
+              onTap: () {
+                Navigator.of(sheet).pop();
+                _initGame();
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.close_rounded, color: AppTheme.ink),
+              title: Text(
+                'Close',
+                style: AppTheme.kText(weight: FontWeight.w600),
+              ),
+              onTap: () => Navigator.of(sheet).pop(),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _speakTarget() {
+    final word = _target;
+    if (word == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+          content: Text(
+            '${word.romanization} — ${word.meaningEn}',
+            style: AppTheme.kText(
+              size: 14,
+              weight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      );
   }
 
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
-      return Scaffold(
-        backgroundColor: AppTheme.surface,
-        body: const Center(child: CircularProgressIndicator()),
+      return const Scaffold(
+        backgroundColor: AppTheme.canvas,
+        body: Center(child: CircularProgressIndicator()),
       );
     }
 
     if (_error != null) {
       return Scaffold(
-        backgroundColor: AppTheme.surface,
+        backgroundColor: AppTheme.canvas,
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -427,205 +607,560 @@ class _GameScreenState extends State<GameScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppTheme.surface,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: Text(
-          _level.title,
-          style: AppTheme.kText(
-            size: 20,
-            weight: FontWeight.w700,
-            color: AppTheme.ink,
+      backgroundColor: AppTheme.canvas,
+      bottomNavigationBar: const AppNavBar(currentIndex: 1),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              children: [
+                _topBar(),
+                _targetCard(),
+                Expanded(child: _board()),
+                _timeBar(),
+                _actions(),
+              ],
+            ),
           ),
         ),
-        centerTitle: true,
-        leading: IconButton(
-          onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_rounded, color: AppTheme.ink),
-        ),
-        actions: [
-          IconButton(
-            onPressed: _initGame,
-            tooltip: 'Restart level',
-            icon: const Icon(Icons.replay_rounded, color: AppTheme.ink),
+      ),
+    );
+  }
+
+  Widget _topBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+      child: Row(
+        children: [
+          _RoundButton(
+            icon: Icons.chevron_left_rounded,
+            tooltip: 'Back',
+            onTap: () => Navigator.of(context).pop(),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE3F2FD),
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: const [
+                  BoxShadow(color: Color(0xFFC3DDF0), offset: Offset(0, 3)),
+                ],
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.flag_rounded,
+                      size: 16,
+                      color: AppTheme.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'វគ្គ ${_km(_level.id)}',
+                      style: AppTheme.kText(
+                        size: 15,
+                        weight: FontWeight.w800,
+                        color: AppTheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Semantics(
+            label: 'Score $_score',
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppTheme.accentYellow,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: const [
+                  BoxShadow(
+                    color: AppTheme.accentYellowDark,
+                    offset: Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.star_rounded, size: 17, color: AppTheme.ink),
+                  const SizedBox(width: 5),
+                  Text(
+                    '$_score',
+                    style: AppTheme.kText(
+                      size: 15,
+                      weight: FontWeight.w800,
+                      color: AppTheme.ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppTheme.accentYellow,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: AppTheme.accentYellowDark.withValues(alpha: 0.5),
-                  offset: const Offset(0, 4),
-                  blurRadius: 0,
-                  spreadRadius: 0,
+          _RoundButton(
+            icon: Icons.settings_rounded,
+            tooltip: 'Settings',
+            onTap: _openSettings,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _targetCard() {
+    final word = _target;
+    final totalPairs = _level.pieceCount ~/ 2;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(color: Color(0xFFD3E5F1), offset: Offset(0, 4)),
+          BoxShadow(
+            color: Color(0x1A38B6FF),
+            blurRadius: 16,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: _speakTarget,
+            child: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppTheme.primary,
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: const [
+                  BoxShadow(color: AppTheme.primaryDark, offset: Offset(0, 3)),
+                ],
+              ),
+              child: const Icon(
+                Icons.volume_up_rounded,
+                size: 22,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'ពាក្យគោលដៅ',
+                  style: AppTheme.kText(
+                    size: 11,
+                    weight: FontWeight.w500,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+                Text(
+                  word?.word ?? '—',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.kText(
+                    size: 26,
+                    weight: FontWeight.w800,
+                    color: AppTheme.primary,
+                  ).copyWith(height: 1.15),
                 ),
               ],
             ),
-            child: Row(
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE3F2FD),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.spellcheck_rounded,
+                    size: 15,
+                    color: AppTheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '${_km(_pairsMatched)}/${_km(totalPairs)} ពាក្យ',
+                    style: AppTheme.kText(
+                      size: 12,
+                      weight: FontWeight.w700,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _board() {
+    return GridView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      itemCount: _tiles.length,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: _columns,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+      ),
+      itemBuilder: (context, index) {
+        final tile = _tiles[index];
+        return _TileView(
+          label: _formatTileLabel(tile),
+          style: _tilePalette[tile.style],
+          cleared: tile.cleared,
+          selected: _selectedIndex == index,
+          hinted: _hintIndices.contains(index),
+          onTap: () => _onTileTap(index),
+        );
+      },
+    );
+  }
+
+  /// The time left: the bar drains and its star moves left as time runs out.
+  Widget _timeBar() {
+    final limit = max(_level.timeLimitSeconds, 1);
+    final left = (_secondsRemaining / limit).clamp(0.0, 1.0);
+    const knob = 28.0;
+    return Semantics(
+      label: '$_secondsRemaining seconds left',
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        child: LayoutBuilder(
+          builder: (context, c) {
+            final x = (c.maxWidth - knob) * left;
+            return SizedBox(
+              height: knob,
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  Container(
+                    height: 14,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDCE6EE),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 600),
+                    width: x + knob / 2,
+                    height: 14,
+                    decoration: BoxDecoration(
+                      gradient: AppTheme.progressGradient,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 600),
+                    left: x,
+                    child: Container(
+                      width: knob,
+                      height: knob,
+                      decoration: const BoxDecoration(
+                        color: AppTheme.accentYellow,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppTheme.accentYellowDark,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.star_rounded,
+                        size: 16,
+                        color: AppTheme.ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _actions() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: _ActionButton(
+              label: 'ជំនួយ',
+              icon: Icons.lightbulb_outline_rounded,
+              fill: AppTheme.accentYellow,
+              edge: AppTheme.accentYellowDark,
+              badge: _hintsRemaining,
+              enabled: _hintsRemaining > 0 && !_isGameOver,
+              onTap: _showHint,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _ActionButton(
+              label: 'ថែមជួរ',
+              icon: Icons.add_circle_outline_rounded,
+              fill: const Color(0xFFCDE9FF),
+              edge: const Color(0xFF7FCFFF),
+              badge: _addRowsRemaining,
+              enabled: _addRowsRemaining > 0 && !_isGameOver,
+              onTap: _addMoreRows,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _ActionButton(
+              label: 'ត្រឡប់',
+              icon: Icons.undo_rounded,
+              fill: AppTheme.accentOrange,
+              edge: AppTheme.accentOrangeDark,
+              enabled: _history.isNotEmpty && !_isGameOver,
+              onTap: _undo,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A white round button with a soft edge (back, settings).
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 42,
+          height: 42,
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(color: Color(0xFFD3E5F1), offset: Offset(0, 3)),
+            ],
+          ),
+          child: Icon(icon, size: 24, color: AppTheme.ink),
+        ),
+      ),
+    );
+  }
+}
+
+/// One board tile: a lit top strip and a darker bottom edge.
+class _TileView extends StatelessWidget {
+  const _TileView({
+    required this.label,
+    required this.style,
+    required this.cleared,
+    required this.selected,
+    required this.hinted,
+    required this.onTap,
+  });
+
+  final String label;
+  final _TileStyle style;
+  final bool cleared;
+  final bool selected;
+  final bool hinted;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (cleared) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0xFFEAF0F5),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const SizedBox.expand(),
+      );
+    }
+
+    final outline = selected
+        ? AppTheme.primary
+        : hinted
+        ? AppTheme.success
+        : null;
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedScale(
+        scale: selected ? 1.08 : 1,
+        duration: const Duration(milliseconds: 120),
+        child: Container(
+          decoration: BoxDecoration(
+            color: style.fill,
+            borderRadius: BorderRadius.circular(10),
+            border: outline == null
+                ? null
+                : Border.all(color: outline, width: 3),
+            boxShadow: [
+              BoxShadow(color: style.edge, offset: const Offset(0, 4)),
+            ],
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned(
+                top: 4,
+                left: 6,
+                right: 6,
+                child: Container(
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    style: AppTheme.kText(
+                      size: 26,
+                      weight: FontWeight.w800,
+                      color: style.ink,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A big chunky action button: Hint, Add rows, Undo.
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.label,
+    required this.icon,
+    required this.fill,
+    required this.edge,
+    required this.enabled,
+    required this.onTap,
+    this.badge,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color fill;
+  final Color edge;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  /// How many uses are left, when it is limited.
+  final int? badge;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: GestureDetector(
+        onTap: enabled ? onTap : null,
+        child: Opacity(
+          opacity: enabled ? 1 : 0.5,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: fill,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [BoxShadow(color: edge, offset: const Offset(0, 5))],
+            ),
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.star_rounded, color: AppTheme.ink, size: 16),
-                const SizedBox(width: 6),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.55),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(icon, size: 22, color: AppTheme.ink),
+                    ),
+                    if (badge != null)
+                      Positioned(
+                        right: -6,
+                        top: -4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.ink,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '$badge',
+                            style: AppTheme.kText(
+                              size: 11,
+                              weight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
                 Text(
-                  '$_score pts',
+                  label,
                   style: AppTheme.kText(
-                    size: 14,
-                    weight: FontWeight.w700,
+                    size: 13,
+                    weight: FontWeight.w800,
                     color: AppTheme.ink,
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(width: 12),
-        ],
-      ),
-      body: Container(
-        decoration: const BoxDecoration(gradient: AppTheme.screenGradient),
-        child: SafeArea(
-          child: Column(
-            children: [
-              if (_lastMatchedWord != null)
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.secondaryLight),
-                    boxShadow: AppTheme.cardShadow,
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        '${_lastMatchedWord!.word} (${_lastMatchedWord!.romanization})',
-                        style: AppTheme.kText(
-                          size: 20,
-                          weight: FontWeight.w700,
-                          color: AppTheme.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${_lastMatchedWord!.meaningKm} — ${_lastMatchedWord!.meaningEn}',
-                        textAlign: TextAlign.center,
-                        style: AppTheme.kText(
-                          size: 13,
-                          color: AppTheme.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
-                  child: GridView.builder(
-                    itemCount: _tiles.length,
-                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: _level.gridColumns,
-                      crossAxisSpacing: 4,
-                      mainAxisSpacing: 4,
-                    ),
-                    itemBuilder: (context, index) {
-                      final tile = _tiles[index];
-                      final isSelected = _selectedIndex == index;
-                      final isHinted = _hintIndices.contains(index);
-                      final label = _formatTileLabel(tile);
-
-                      Color bgColor = Colors.white;
-                      Color borderColor = Colors.grey.shade400;
-                      if (tile.cleared) {
-                        bgColor = AppTheme.tileGrey;
-                        borderColor = AppTheme.secondaryLight;
-                      } else if (isSelected) {
-                        bgColor = AppTheme.secondary.withValues(alpha: 0.2);
-                        borderColor = AppTheme.secondary;
-                      } else if (isHinted) {
-                        bgColor = AppTheme.success.withValues(alpha: 0.15);
-                        borderColor = AppTheme.success;
-                      } else {
-                        // Colorful tiles based on index like the image
-                        final colorIndex = index % AppTheme.tileColors.length;
-                        bgColor = AppTheme.tileColors[colorIndex].withValues(
-                          alpha: 0.35,
-                        );
-                        borderColor = AppTheme.tileColors[colorIndex]
-                            .withValues(alpha: 0.6);
-                      }
-
-                      return Transform.rotate(
-                        angle: _tileAngle(index),
-                        child: GestureDetector(
-                          onTap: () => _onTileTap(index),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            decoration: BoxDecoration(
-                              color: bgColor,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: borderColor,
-                                width: (isSelected || isHinted) ? 2 : 1,
-                              ),
-                              boxShadow: tile.cleared
-                                  ? const []
-                                  : [
-                                      BoxShadow(
-                                        color: borderColor.withValues(
-                                          alpha: 0.55,
-                                        ),
-                                        offset: const Offset(0, 5),
-                                        blurRadius: 0,
-                                        spreadRadius: 0,
-                                      ),
-                                    ],
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              label,
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: tile.cleared
-                                    ? AppTheme.textSecondary
-                                    : AppTheme.ink,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    CustomButton(
-                      text: 'Add Rows ($_addRowsRemaining)',
-                      onPressed: _addRowsRemaining > 0 ? _addMoreRows : null,
-                      icon: Icons.add_rounded,
-                      type: ButtonType.secondary,
-                      width: 150,
-                    ),
-                    CustomButton(
-                      text: 'Hint',
-                      onPressed: _showHint,
-                      icon: Icons.lightbulb_outline_rounded,
-                      type: ButtonType.outline,
-                      width: 110,
-                    ),
-                  ],
-                ),
-              ),
-            ],
           ),
         ),
       ),

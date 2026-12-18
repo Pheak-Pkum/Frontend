@@ -10,7 +10,9 @@ import 'package:frontend/features/progress/data/progress_service.dart';
 import 'package:frontend/providers/auth_provider.dart';
 import 'package:frontend/providers/game_provider.dart';
 import 'package:frontend/providers/progress_provider.dart';
-import 'package:frontend/screens/home/home_screen.dart';
+import 'package:frontend/features/levels/presentation/levels_screen.dart';
+import 'package:frontend/screens/home/home_page.dart';
+import 'package:frontend/screens/profile/profile_screen.dart';
 import 'package:frontend/services/game_service.dart';
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
@@ -18,7 +20,7 @@ import 'package:provider/provider.dart';
 import 'helpers/test_support.dart';
 
 const _shotKey = ValueKey('shot');
-const _tabs = ['Home', 'Level', 'Ranking', 'Profile'];
+const _tabs = ['Home', 'Level', 'Profile'];
 late Directory _shotDirectory;
 
 Future<void> _pumpShell(
@@ -65,8 +67,13 @@ Future<void> _pumpShell(
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          routes: {'/login': (_) => const Scaffold(body: Text('Login'))},
-          home: const HomeScreen(),
+          initialRoute: '/home',
+          routes: {
+            '/login': (_) => const Scaffold(body: Text('Login')),
+            '/home': (_) => const HomePage(),
+            '/levels': (_) => const LevelsScreen(),
+            '/profile': (_) => const ProfileScreen(),
+          },
         ),
       ),
     ),
@@ -126,20 +133,19 @@ void main() {
     }
   }
 
-  testWidgets('31 profile', (t) => capture(t, '31_profile', tab: 3));
+  testWidgets('31 profile', (t) => capture(t, '31_profile', tab: 2));
   testWidgets(
     '32 profile full',
-    (t) => capture(t, '32_profile_full', tab: 3, size: const Size(390, 1120)),
+    (t) => capture(t, '32_profile_full', tab: 2, size: const Size(390, 1120)),
   );
   testWidgets(
     '33 profile guest',
-    (t) => capture(t, '33_profile_guest', tab: 3, signedIn: false),
+    (t) => capture(t, '33_profile_guest', tab: 2, signedIn: false),
   );
   testWidgets('34 home nav', (t) => capture(t, '34_home_nav'));
-  testWidgets('35 ranking nav', (t) => capture(t, '35_ranking_nav', tab: 2));
   testWidgets(
     '36 profile wide',
-    (t) => capture(t, '36_profile_wide', tab: 3, size: const Size(1280, 800)),
+    (t) => capture(t, '36_profile_wide', tab: 2, size: const Size(1280, 800)),
   );
   testWidgets('37 levels nav', (t) => capture(t, '37_levels_nav', tab: 1));
 }

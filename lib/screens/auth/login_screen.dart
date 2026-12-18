@@ -151,7 +151,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 24),
                   Row(
                     children: [
-                      const Expanded(child: Divider(color: AppTheme.secondaryLight)),
+                      const Expanded(
+                        child: Divider(color: AppTheme.secondaryLight),
+                      ),
                       const SizedBox(width: 12),
                       const Text(
                         'Or',
@@ -162,7 +164,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(child: Divider(color: AppTheme.secondaryLight)),
+                      const Expanded(
+                        child: Divider(color: AppTheme.secondaryLight),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 24),

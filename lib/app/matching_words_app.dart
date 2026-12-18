@@ -14,9 +14,10 @@ import '../providers/game_provider.dart';
 import '../providers/progress_provider.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/register_screen.dart';
-import '../screens/home/home_screen.dart';
+import '../screens/home/home_landing_screen.dart';
+import '../screens/home/home_page.dart';
 import '../screens/loading/loading_screen.dart';
-import '../screens/onboarding/onboarding_screen.dart';
+import '../screens/profile/profile_screen.dart';
 import '../screens/splash/splash_screen.dart';
 import '../services/auth_service.dart';
 import '../services/game_service.dart';
@@ -60,15 +61,27 @@ class MatchingWordsApp extends StatelessWidget {
         routes: {
           RouteNames.splash: (context) => const SplashScreen(),
           RouteNames.loading: (context) => const LoadingScreen(),
-          RouteNames.onboarding: (context) => const OnboardingScreen(),
+          RouteNames.welcome: (context) => const HomeLandingScreen(),
           RouteNames.login: (context) => const LoginScreen(),
           RouteNames.register: (context) => const RegisterScreen(),
-          RouteNames.home: (context) => const HomeScreen(),
-          RouteNames.levels: (context) =>
-              LevelsScreen(levelLoader: levelLoader),
           RouteNames.leaderboard: (context) => const LeaderboardScreen(),
         },
         onGenerateRoute: (settings) {
+          // The three tab pages switch instantly, like changing tabs.
+          final Widget? tab = switch (settings.name) {
+            RouteNames.home => const HomePage(),
+            RouteNames.levels => LevelsScreen(levelLoader: levelLoader),
+            RouteNames.profile => const ProfileScreen(),
+            _ => null,
+          };
+          if (tab != null) {
+            return PageRouteBuilder<void>(
+              settings: settings,
+              transitionDuration: Duration.zero,
+              reverseTransitionDuration: Duration.zero,
+              pageBuilder: (_, _, _) => tab,
+            );
+          }
           return MaterialPageRoute(builder: (context) => const SplashScreen());
         },
       ),

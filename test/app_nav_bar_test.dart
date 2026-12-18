@@ -5,7 +5,10 @@ import 'package:frontend/features/progress/data/progress_service.dart';
 import 'package:frontend/providers/auth_provider.dart';
 import 'package:frontend/providers/game_provider.dart';
 import 'package:frontend/providers/progress_provider.dart';
-import 'package:frontend/screens/home/home_screen.dart';
+import 'package:frontend/features/levels/domain/game_level.dart';
+import 'package:frontend/features/levels/presentation/levels_screen.dart';
+import 'package:frontend/screens/home/home_page.dart';
+import 'package:frontend/screens/profile/profile_screen.dart';
 import 'package:frontend/services/game_service.dart';
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
@@ -24,7 +27,7 @@ Future<void> _tapTab(WidgetTester tester, String label) async {
 }
 
 void main() {
-  testWidgets('the bottom bar shows the four tabs and reports taps', (
+  testWidgets('the bottom bar shows the three tabs and reports taps', (
     tester,
   ) async {
     var selected = 0;
@@ -41,18 +44,18 @@ void main() {
       ),
     );
 
-    for (final label in ['Home', 'Level', 'Ranking', 'Profile']) {
+    for (final label in ['Home', 'Level', 'Profile']) {
       expect(find.text(label), findsOneWidget);
     }
     expect(_selectedTab(tester), 0);
 
-    await _tapTab(tester, 'Ranking');
+    await _tapTab(tester, 'Profile');
 
     expect(selected, 2);
     expect(_selectedTab(tester), 2);
   });
 
-  testWidgets('Home switches between its tabs from the bottom bar', (
+  testWidgets('each tab opens its own page from the bottom bar', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1170, 2532);
@@ -88,7 +91,23 @@ void main() {
             ),
           ),
         ],
-        child: const MaterialApp(home: HomeScreen()),
+        child: MaterialApp(
+          initialRoute: '/home',
+          routes: {
+            '/home': (_) => const HomePage(),
+            '/levels': (_) => LevelsScreen(
+              levelLoader: () async => const [
+                GameLevel(
+                  id: 1,
+                  title: 'Level 1',
+                  difficulty: 'Easy',
+                  pieceCount: 12,
+                ),
+              ],
+            ),
+            '/profile': (_) => const ProfileScreen(),
+          },
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -96,14 +115,14 @@ void main() {
     expect(_selectedTab(tester), 0);
     expect(find.text('Your journey'), findsOneWidget);
 
+    await _tapTab(tester, 'Level');
+    expect(_selectedTab(tester), 1);
+    expect(find.text('Pick a difficulty to start playing'), findsOneWidget);
+
     await _tapTab(tester, 'Profile');
-    expect(_selectedTab(tester), 3);
+    expect(_selectedTab(tester), 2);
     expect(find.text('Your progress'), findsOneWidget);
     expect(find.text('Rank #2 of 5'), findsOneWidget);
-
-    await _tapTab(tester, 'Ranking');
-    expect(_selectedTab(tester), 2);
-    expect(find.text('Leaderboard'), findsOneWidget);
 
     await _tapTab(tester, 'Home');
     expect(_selectedTab(tester), 0);

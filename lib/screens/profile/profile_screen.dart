@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../features/home/presentation/widgets/app_nav_bar.dart';
 import '../../features/progress/domain/progress_models.dart';
 import '../../features/progress/presentation/widgets/content_width.dart';
 import '../../features/progress/presentation/widgets/gradient_header.dart';
@@ -16,13 +17,34 @@ import '../../providers/auth_provider.dart';
 import '../../providers/game_provider.dart';
 import '../../providers/progress_provider.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final game = context.read<GameProvider>();
+      final progress = context.read<ProgressProvider>();
+      if (context.read<AuthProvider>().isAuthenticated) {
+        game.loadStats();
+        progress.loadProgress();
+        progress.loadLeaderboard(signedIn: true);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.canvas,
+      bottomNavigationBar: const AppNavBar(currentIndex: 2),
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: Consumer<AuthProvider>(

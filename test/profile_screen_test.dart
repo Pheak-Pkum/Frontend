@@ -59,7 +59,14 @@ void main() {
     final auth = await signedInAuth(userId: 6, username: 'dara');
     await _pumpProfile(tester, auth: auth);
 
-    expect(find.text('Profile'), findsOneWidget);
+    // The page title (the footer tab has the same label).
+    expect(
+      find.descendant(
+        of: find.byType(ListView),
+        matching: find.text('Profile'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('dara'), findsOneWidget);
     expect(find.text('dara@x.com'), findsOneWidget);
     // Once on the header, once on the progress card.

@@ -39,6 +39,10 @@ Future<void> _pump(
   required AuthProvider auth,
   Future<http.Response> Function(http.Request request)? progressHandler,
 }) async {
+  tester.view.physicalSize = const Size(1170, 2532);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+
   final client = MockClient(
     progressHandler ?? (request) async => jsonResponse(sampleProgressJson()),
   );
@@ -62,44 +66,54 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('shows stars and best score from the saved progress', (
+  testWidgets('groups the levels into one card per difficulty', (tester) async {
+    await _pump(tester, auth: AuthProvider());
+
+    expect(find.text('ជ្រើសរើសកម្រិតលំបាក'), findsOneWidget);
+    expect(find.text('Pick a difficulty to start playing'), findsOneWidget);
+    expect(find.text('ងាយស្រួល'), findsOneWidget);
+    expect(find.text('Easy'), findsOneWidget);
+    expect(find.text('មធ្យម'), findsOneWidget);
+    expect(find.text('Medium'), findsOneWidget);
+    // The sample data has no Hard levels, so there is no Hard card.
+    expect(find.text('លំបាក'), findsNothing);
+  });
+
+  testWidgets('shows the stars earned in each difficulty', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, auth: await signedInAuth());
+
+    // Easy: level 1 has 3 stars, level 2 has 1 -> average 2.
+    expect(find.bySemanticsLabel(RegExp('2 of 3 stars')), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('0 of 3 stars')),
+      findsOneWidget,
+    ); // Medium
+    semantics.dispose();
+  });
+
+  testWidgets('a difficulty stays locked until its first level opens', (
     tester,
   ) async {
     await _pump(tester, auth: await signedInAuth());
 
-    expect(find.text('Best 820'), findsOneWidget); // level 1
-    expect(find.text('Best 300'), findsOneWidget); // level 2
-    // Level 3 has never been played.
-    expect(find.text('Level 3: Daily Life'), findsOneWidget);
-    expect(find.textContaining('Best 0'), findsNothing);
-  });
+    // Medium (level 3) is still locked: lock on its icon and its button.
+    expect(find.byIcon(Icons.lock_rounded), findsNWidgets(2));
 
-  testWidgets('opens the levels the server says are unlocked', (tester) async {
-    await _pump(tester, auth: await signedInAuth());
-
-    // Level 2 is unlocked by saved progress even though this session has
-    // not cleared level 1: it shows its number, not a lock.
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget); // level 1 cleared
-    expect(
-      find.byIcon(Icons.lock_rounded),
-      findsNWidgets(2),
-    ); // L3 avatar + trailing
-    expect(find.text('2'), findsOneWidget); // level 2 avatar
-
-    await tester.tap(find.text('Level 3: Daily Life'));
+    await tester.tap(find.text('មធ្យម'));
     await tester.pump();
 
     expect(find.text('Complete Level 2 first to unlock!'), findsOneWidget);
   });
 
-  testWidgets('a guest keeps the original behaviour: only level 1 is open', (
-    tester,
-  ) async {
+  testWidgets('a guest has only the first difficulty open', (tester) async {
+    final semantics = tester.ensureSemantics();
     await _pump(tester, auth: AuthProvider());
 
-    expect(find.textContaining('Best '), findsNothing);
-    expect(find.byIcon(Icons.lock_rounded), findsNWidgets(4)); // levels 2 and 3
-    expect(find.byIcon(Icons.check_rounded), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('0 of 3 stars')), findsNWidgets(2));
+    expect(find.byIcon(Icons.lock_rounded), findsNWidgets(2)); // Medium only
+    expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget); // Easy
+    semantics.dispose();
   });
 
   testWidgets('works when the progress request fails', (tester) async {
@@ -109,8 +123,7 @@ void main() {
       progressHandler: (request) async => jsonResponse({'detail': 'boom'}, 500),
     );
 
-    expect(find.text('Level 1: Family'), findsOneWidget);
-    expect(find.textContaining('Best '), findsNothing);
+    expect(find.text('ងាយស្រួល'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

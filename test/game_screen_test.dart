@@ -10,7 +10,10 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 /// One level with a single pair: tapping "ម" then "ក" spells the word "មក".
-LevelApi _singlePairApi() {
+LevelApi _singlePairApi({
+  int pieceCount = 2,
+  List<Map<String, Object>>? tiles,
+}) {
   final client = MockClient((request) async {
     final headers = {'content-type': 'application/json; charset=utf-8'};
     if (request.url.path.endsWith('/levels/words')) {
@@ -35,15 +38,17 @@ LevelApi _singlePairApi() {
           'id': 1,
           'title': 'Level 1',
           'difficulty': 'Easy',
-          'piece_count': 2,
+          'piece_count': pieceCount,
           'time_limit_seconds': 60,
           'grid_columns': 9,
           'max_add_rows': 1,
           'target_score': 100,
-          'tiles': [
-            {'char': 'ម', 'is_dependent': false},
-            {'char': 'ក', 'is_dependent': false},
-          ],
+          'tiles':
+              tiles ??
+              [
+                {'char': 'ម', 'is_dependent': false},
+                {'char': 'ក', 'is_dependent': false},
+              ],
         }),
         200,
         headers: headers,
@@ -129,7 +134,11 @@ void main() {
 
     expect(find.text('Level Completed!'), findsOneWidget);
     expect(find.text('Match score'), findsOneWidget);
-    expect(find.text('100'), findsOneWidget); // one dictionary word
+    // One dictionary word (the score pill behind the dialog also reads 100).
+    expect(
+      find.descendant(of: find.byType(Dialog), matching: find.text('100')),
+      findsOneWidget,
+    );
     expect(find.text('Time bonus'), findsOneWidget);
     expect(find.text('Target reached'), findsOneWidget);
   });
@@ -178,5 +187,68 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(popped, 'next');
+  });
+
+  group('game board', () {
+    Future<void> openBoard(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(640, 1136); // a small phone
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GameScreen(
+            level: const GameLevel(
+              id: 1,
+              title: 'Level 1',
+              difficulty: 'Easy',
+              pieceCount: 4,
+            ),
+            levelApi: _singlePairApi(
+              pieceCount: 4,
+              tiles: [
+                {'char': 'ម', 'is_dependent': false},
+                {'char': 'ក', 'is_dependent': false},
+                {'char': 'ស', 'is_dependent': false},
+                {'char': 'ង', 'is_dependent': false},
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows the target word, level, score and actions', (
+      tester,
+    ) async {
+      await openBoard(tester);
+
+      expect(find.text('ពាក្យគោលដៅ'), findsOneWidget);
+      expect(find.text('មក'), findsOneWidget); // the word to find
+      expect(find.text('វគ្គ ១'), findsOneWidget);
+      expect(find.text('ជំនួយ'), findsOneWidget);
+      expect(find.text('ថែមជួរ'), findsOneWidget);
+      expect(find.text('ត្រឡប់'), findsOneWidget);
+      expect(find.text('Level'), findsOneWidget); // the footer tab
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('undo takes back the last match', (tester) async {
+      await openBoard(tester);
+
+      await tester.tap(find.text('ម'));
+      await tester.pump();
+      await tester.tap(find.text('ក'));
+      await tester.pump();
+      expect(find.text('100'), findsOneWidget); // score pill
+      expect(find.text('ម'), findsNothing); // both tiles cleared
+
+      await tester.tap(find.text('ត្រឡប់'));
+      await tester.pump();
+
+      expect(find.text('0'), findsOneWidget);
+      expect(find.text('ម'), findsOneWidget);
+      expect(find.text('ក'), findsOneWidget);
+    });
   });
 }

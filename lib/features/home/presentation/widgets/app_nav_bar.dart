@@ -1,26 +1,39 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../progress/presentation/widgets/content_width.dart';
 import '../../../progress/presentation/widgets/progress_styles.dart';
 
-/// The bottom navigation for Home, Level, Ranking and Profile: a white bar
+/// The bottom navigation for Home, Level and Profile: a white bar
 /// with rounded top corners, a soft shadow and a pill behind the selected tab.
+///
+/// Each tab is its own page (and its own route), and every page shows this bar
+/// with its own tab selected. Tapping another tab opens that page; pass
+/// [onSelect] to handle taps differently.
 class AppNavBar extends StatelessWidget {
-  const AppNavBar({
-    super.key,
-    required this.currentIndex,
-    required this.onSelect,
-  });
+  const AppNavBar({super.key, required this.currentIndex, this.onSelect});
 
   final int currentIndex;
-  final ValueChanged<int> onSelect;
+  final ValueChanged<int>? onSelect;
+
+  /// The route of each tab, in tab order.
+  static const List<String> tabRoutes = [
+    RouteNames.home,
+    RouteNames.levels,
+    RouteNames.profile,
+  ];
+
+  /// Opens the page of tab [index] in place of the current page.
+  void _open(BuildContext context, int index) {
+    if (index == currentIndex) return;
+    Navigator.of(context).pushReplacementNamed(tabRoutes[index]);
+  }
 
   /// (icon, selected icon, label) for each tab, in order.
   static const List<(IconData, IconData, String)> _tabs = [
     (Icons.home_outlined, Icons.home_rounded, 'Home'),
     (Icons.grid_view_outlined, Icons.grid_view_rounded, 'Level'),
-    (Icons.leaderboard_outlined, Icons.leaderboard_rounded, 'Ranking'),
     (Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
   ];
 
@@ -72,7 +85,8 @@ class AppNavBar extends StatelessWidget {
               ),
               child: NavigationBar(
                 selectedIndex: currentIndex,
-                onDestinationSelected: onSelect,
+                onDestinationSelected:
+                    onSelect ?? (index) => _open(context, index),
                 destinations: [
                   for (final (icon, selectedIcon, label) in _tabs)
                     NavigationDestination(

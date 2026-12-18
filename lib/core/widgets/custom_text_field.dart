@@ -86,7 +86,10 @@ class CustomTextField extends StatelessWidget {
             ),
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppTheme.accentOrange, width: 2),
+              borderSide: const BorderSide(
+                color: AppTheme.accentOrange,
+                width: 2,
+              ),
             ),
             hintStyle: const TextStyle(
               fontSize: 14,

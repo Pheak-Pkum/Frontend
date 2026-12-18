@@ -25,7 +25,7 @@ const _dog = WordEntry(
   gradeLevel: 1,
 );
 
-/// Pumps Home on a phone-sized screen, with the data HomeScreen loads first.
+/// Pumps Home on a phone-sized screen, with the data the Home page loads first.
 /// Returns the tabs the page asked to open, in order.
 Future<List<String>> _pumpHome(
   WidgetTester tester, {
