@@ -55,7 +55,7 @@ class ErrorState extends StatelessWidget {
             const Icon(
               Icons.error_outline_rounded,
               size: 52,
-              color: AppTheme.error,
+              color: AppTheme.accentOrange,
             ),
             const SizedBox(height: 20),
             Text(
@@ -63,7 +63,7 @@ class ErrorState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 16,
-                color: AppTheme.textPrimary,
+                color: AppTheme.ink,
                 fontFamily: 'Noto Sans Khmer',
               ),
             ),
@@ -112,7 +112,7 @@ class EmptyState extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.textPrimary,
+                color: AppTheme.ink,
                 fontFamily: 'Noto Sans Khmer',
               ),
             ),

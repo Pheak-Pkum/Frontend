@@ -40,7 +40,7 @@ class CustomTextField extends StatelessWidget {
           style: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w500,
-            color: AppTheme.textPrimary,
+            color: AppTheme.ink,
             fontFamily: 'Noto Sans Khmer',
           ),
         ),
@@ -56,7 +56,7 @@ class CustomTextField extends StatelessWidget {
           style: const TextStyle(
             fontSize: 14,
             fontFamily: 'Noto Sans Khmer',
-            color: AppTheme.textPrimary,
+            color: AppTheme.ink,
           ),
           decoration: InputDecoration(
             hintText: hint,
@@ -70,11 +70,11 @@ class CustomTextField extends StatelessWidget {
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppTheme.border),
+              borderSide: const BorderSide(color: AppTheme.secondaryLight),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppTheme.border),
+              borderSide: const BorderSide(color: AppTheme.secondaryLight),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
@@ -82,11 +82,14 @@ class CustomTextField extends StatelessWidget {
             ),
             errorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppTheme.error),
+              borderSide: const BorderSide(color: AppTheme.accentOrange),
             ),
             focusedErrorBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppTheme.error, width: 2),
+              borderSide: const BorderSide(
+                color: AppTheme.accentOrange,
+                width: 2,
+              ),
             ),
             hintStyle: const TextStyle(
               fontSize: 14,

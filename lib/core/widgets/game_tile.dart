@@ -24,16 +24,16 @@ class GameTile extends StatelessWidget {
     BorderSide borderSide;
 
     if (isMatched) {
-      backgroundColor = AppTheme.success.withValues(alpha: 0.2);
+      backgroundColor = AppTheme.success.withValues(alpha: 0.15);
       textColor = AppTheme.success;
       borderSide = const BorderSide(color: AppTheme.success, width: 2);
     } else if (isSelected) {
-      backgroundColor = AppTheme.primary.withValues(alpha: 0.2);
-      textColor = AppTheme.primary;
-      borderSide = const BorderSide(color: AppTheme.primary, width: 2);
+      backgroundColor = AppTheme.secondary.withValues(alpha: 0.15);
+      textColor = AppTheme.secondary;
+      borderSide = const BorderSide(color: AppTheme.secondary, width: 2);
     } else {
-      backgroundColor = AppTheme.surface;
-      textColor = AppTheme.textPrimary;
+      backgroundColor = AppTheme.tileGrey;
+      textColor = AppTheme.ink;
       borderSide = BorderSide.none;
     }
 
@@ -97,7 +97,8 @@ class StatCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.border),
+        border: Border.all(color: AppTheme.secondaryLight),
+        boxShadow: AppTheme.cardShadow,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

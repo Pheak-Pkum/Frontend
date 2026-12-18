@@ -63,7 +63,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(authProvider.error ?? 'Unable to create account'),
-          backgroundColor: AppTheme.error,
+          backgroundColor: AppTheme.accentOrange,
         ),
       );
     }
@@ -72,7 +72,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: AppTheme.bgTop,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
