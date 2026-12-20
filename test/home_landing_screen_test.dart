@@ -21,7 +21,7 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: HomeLandingScreen()));
 
-    expect(find.text('ពាក្យផ្ទុំ'), findsOneWidget);
+    expect(find.text('ពាក្យផ្គុំ'), findsOneWidget);
     expect(find.text('សៀវ'), findsOneWidget);
     expect(find.text('ភៅ'), findsOneWidget);
     expect(find.text('PLAY'), findsOneWidget);

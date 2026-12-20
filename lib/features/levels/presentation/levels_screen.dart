@@ -6,10 +6,10 @@ import '../../../models/game_models.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/game_provider.dart';
 import '../../../providers/progress_provider.dart';
+import '../../../services/game_service.dart';
 import '../../game/presentation/game_screen.dart';
 import '../../home/presentation/widgets/app_nav_bar.dart';
 import '../../progress/presentation/widgets/content_width.dart';
-import '../data/level_api.dart';
 import '../domain/game_level.dart';
 
 /// The Level tab: pick a difficulty (Easy, Medium, Hard) and play. Each card
@@ -25,7 +25,7 @@ class LevelsScreen extends StatefulWidget {
 }
 
 class _LevelsScreenState extends State<LevelsScreen> {
-  final LevelApi _levelApi = LevelApi();
+  final GameService _gameService = GameService();
   late Future<List<GameLevel>> _levels;
 
   int _unlockedUpTo = 1;
@@ -56,7 +56,7 @@ class _LevelsScreenState extends State<LevelsScreen> {
 
   @override
   void dispose() {
-    _levelApi.close();
+    _gameService.close();
     super.dispose();
   }
 
@@ -67,7 +67,7 @@ class _LevelsScreenState extends State<LevelsScreen> {
   }
 
   Future<List<GameLevel>> _fetchLevels() {
-    return widget.levelLoader?.call() ?? _levelApi.fetchLevels();
+    return widget.levelLoader?.call() ?? _gameService.getLevels();
   }
 
   /// Saves a finished game to the signed-in player's account. Guests play

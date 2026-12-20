@@ -8,7 +8,7 @@ import 'package:provider/provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/game_provider.dart';
 import '../../../providers/progress_provider.dart';
-import '../../levels/data/level_api.dart';
+import '../../../services/game_service.dart';
 import '../../levels/domain/game_level.dart';
 import '../../progress/presentation/level_launcher.dart';
 import '../../progress/presentation/widgets/content_width.dart';
@@ -90,11 +90,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
   }
 
   static Future<List<WordEntry>> _fetchWords() async {
-    final api = LevelApi();
+    final service = GameService();
     try {
-      return await api.fetchWords();
+      return await service.getWords();
     } finally {
-      api.close();
+      service.close();
     }
   }
 

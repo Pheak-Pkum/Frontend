@@ -3,14 +3,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/features/game/presentation/game_screen.dart';
-import 'package:frontend/features/levels/data/level_api.dart';
 import 'package:frontend/features/levels/domain/game_level.dart';
 import 'package:frontend/models/game_models.dart';
+import 'package:frontend/services/game_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 /// One level with a single pair: tapping "ម" then "ក" spells the word "មក".
-LevelApi _singlePairApi({
+GameService _singlePairApi({
   int pieceCount = 2,
   List<Map<String, Object>>? tiles,
 }) {
@@ -56,7 +56,7 @@ LevelApi _singlePairApi({
     }
     return http.Response('not found', 404);
   });
-  return LevelApi(client: client);
+  return GameService(client: client);
 }
 
 Future<void> _playLevel(
@@ -82,7 +82,7 @@ Future<void> _playLevel(
                         pieceCount: 2,
                       ),
                       hasNextLevel: hasNextLevel,
-                      levelApi: _singlePairApi(),
+                      gameService: _singlePairApi(),
                       onResult: onResult,
                     ),
                   ),
@@ -203,7 +203,7 @@ void main() {
               difficulty: 'Easy',
               pieceCount: 4,
             ),
-            levelApi: _singlePairApi(
+            gameService: _singlePairApi(
               pieceCount: 4,
               tiles: [
                 {'char': 'ម', 'is_dependent': false},
@@ -218,19 +218,29 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('shows the target word, level, score and actions', (
+    testWidgets('shows the matched-word card, level, score and actions', (
       tester,
     ) async {
       await openBoard(tester);
 
-      expect(find.text('ពាក្យគោលដៅ'), findsOneWidget);
-      expect(find.text('មក'), findsOneWidget); // the word to find
+      // Before any match the card asks the player to pick two tiles.
+      expect(find.text('ពាក្យដែលបានផ្គូផ្គង'), findsOneWidget);
+      expect(find.text('ជ្រើសរើស ២ តួអក្សរដើម្បីផ្គូផ្គង'), findsOneWidget);
       expect(find.text('វគ្គ ១'), findsOneWidget);
       expect(find.text('ជំនួយ'), findsOneWidget);
       expect(find.text('ថែមជួរ'), findsOneWidget);
       expect(find.text('ត្រឡប់'), findsOneWidget);
       expect(find.text('Level'), findsOneWidget); // the footer tab
       expect(tester.takeException(), isNull);
+
+      // After a match it shows the word and its meaning.
+      await tester.tap(find.text('ម'));
+      await tester.pump();
+      await tester.tap(find.text('ក'));
+      await tester.pump();
+      expect(find.text('មក (mok)'), findsOneWidget);
+      expect(find.text('មក — to come'), findsOneWidget);
+      expect(find.text('ជ្រើសរើស ២ តួអក្សរដើម្បីផ្គូផ្គង'), findsNothing);
     });
 
     testWidgets('undo takes back the last match', (tester) async {

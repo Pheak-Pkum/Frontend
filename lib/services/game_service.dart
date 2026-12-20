@@ -60,12 +60,13 @@ class GameService {
     return GameLevelDetail.fromJson(decoded);
   }
 
-  Future<Map<String, dynamic>> getWords() async {
+  /// The Khmer dictionary. The game checks every tile pair against it.
+  Future<List<WordEntry>> getWords() async {
     final response = await _apiClient.get('/levels/words');
 
     if (response.statusCode != 200) {
       throw http.ClientException(
-        'Unable to load words (HTTP ${response.statusCode})',
+        'Unable to load the Khmer dictionary (HTTP ${response.statusCode})',
         Uri.parse(ApiConfig.baseUrl),
       );
     }
@@ -75,7 +76,11 @@ class GameService {
       throw const FormatException('Words endpoint must return a JSON list');
     }
 
-    return {'words': decoded};
+    return decoded
+        .map(
+          (item) => WordEntry.fromJson(Map<String, dynamic>.from(item as Map)),
+        )
+        .toList(growable: false);
   }
 
   Future<Map<String, dynamic>> submitResult(GameResult result) async {

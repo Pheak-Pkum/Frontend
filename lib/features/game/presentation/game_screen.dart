@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../models/game_models.dart';
+import '../../../services/game_service.dart';
 import '../../home/presentation/widgets/app_nav_bar.dart';
-import '../../levels/data/level_api.dart';
 import '../../levels/domain/game_level.dart';
 import '../../progress/presentation/widgets/level_result_dialog.dart';
 
@@ -78,13 +78,16 @@ class GameScreen extends StatefulWidget {
     super.key,
     required this.level,
     this.hasNextLevel = false,
-    this.levelApi,
+    this.gameService,
     this.onResult,
   });
 
   final GameLevel level;
   final bool hasNextLevel;
-  final LevelApi? levelApi;
+
+  /// Loads the board and the dictionary. Defaults to a new [GameService],
+  /// which the screen closes when it is done.
+  final GameService? gameService;
 
   /// Called once when a level is cleared or time runs out.
   final ResultSaver? onResult;
@@ -97,7 +100,7 @@ class _GameScreenState extends State<GameScreen> {
   static const String _dottedCircle = '\u25CC'; // ◌
   static const Set<String> _leftVowels = {'េ', 'ែ', 'ៃ', 'ោ', 'ៅ'};
 
-  late final LevelApi _api;
+  late final GameService _api;
   late final bool _ownsApi;
 
   Timer? _timer;
@@ -124,8 +127,8 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void initState() {
     super.initState();
-    _ownsApi = widget.levelApi == null;
-    _api = widget.levelApi ?? LevelApi();
+    _ownsApi = widget.gameService == null;
+    _api = widget.gameService ?? GameService();
     _initGame();
   }
 
@@ -168,13 +171,10 @@ class _GameScreenState extends State<GameScreen> {
     });
 
     try {
-      final results = await Future.wait([
-        _api.fetchLevelDetail(widget.level.id),
-        _api.fetchWords(),
-      ]);
-
-      final detail = results[0] as GameLevel;
-      final words = results[1] as List<WordEntry>;
+      final (detail, words) = await (
+        _api.getLevelDetail(widget.level.id),
+        _api.getWords(),
+      ).wait;
 
       final dictMap = <String, WordEntry>{};
       for (final w in words) {
