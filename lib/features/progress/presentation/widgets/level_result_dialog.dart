@@ -17,7 +17,9 @@ class LevelResultData {
     required this.matchScore,
     required this.timeBonus,
     required this.targetScore,
-  });
+    int? stars,
+    this.failTitle = "Time's Up!",
+  }) : _starsOverride = stars;
 
   final bool isWin;
   final String levelTitle;
@@ -26,10 +28,12 @@ class LevelResultData {
   final int matchScore;
   final int timeBonus;
   final int targetScore;
+  final int? _starsOverride;
+  final String failTitle;
 
   int get totalScore => matchScore + timeBonus;
   bool get reachedTarget => targetScore > 0 && totalScore >= targetScore;
-  int get stars => starsForMatches(pairsMatched, totalPairs);
+  int get stars => _starsOverride ?? starsForMatches(pairsMatched, totalPairs);
 }
 
 /// Shows the end-of-level result. Resolves to the button the player chose.
@@ -88,7 +92,7 @@ class LevelResultDialog extends StatelessWidget {
                       _HeaderBadge(isWin: win),
                       const SizedBox(height: 12),
                       Text(
-                        win ? 'Level Completed!' : "Time's Up!",
+                        win ? 'Level Completed!' : data.failTitle,
                         textAlign: TextAlign.center,
                         style: khmerText(22, weight: FontWeight.w700),
                       ),

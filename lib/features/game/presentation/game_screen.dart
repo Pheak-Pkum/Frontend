@@ -100,6 +100,9 @@ class _GameScreenState extends State<GameScreen> {
   static const String _dottedCircle = '\u25CC'; // ◌
   static const Set<String> _leftVowels = {'េ', 'ែ', 'ៃ', 'ោ', 'ៅ'};
 
+  static const int _maxMistakes = 3;
+  int _mistakes = 0;
+
   late final GameService _api;
   late final bool _ownsApi;
 
@@ -200,6 +203,7 @@ class _GameScreenState extends State<GameScreen> {
         _hintIndices = [];
         _score = 0;
         _pairsMatched = 0;
+        _mistakes = 0;
         _lastMatchedWord = null;
         _isLoading = false;
         _refreshTarget();
@@ -283,6 +287,14 @@ class _GameScreenState extends State<GameScreen> {
         _collapseFullRows();
         _refreshTarget();
         _checkLevelComplete();
+      } else {
+        _mistakes++;
+        if (_mistakes >= _maxMistakes) {
+          _timer?.cancel();
+          _isGameOver = true;
+          final saved = _saveResult(completed: false, score: _score);
+          unawaited(_showResult(completed: false, timeBonus: 0, saved: saved));
+        }
       }
     });
     final word = _lastMatchedWord;
@@ -448,8 +460,22 @@ class _GameScreenState extends State<GameScreen> {
         totalWords: _level.pieceCount ~/ 2,
         isCompleted: completed,
         isTargetReached: score >= _level.targetScore,
+        starsEarned: _calculateStars(completed: completed),
       ),
     );
+  }
+
+  int _calculateStars({required bool completed}) {
+    if (!completed) return 0;
+    final usedHint = _hintsRemaining < 1;
+    final usedAddRow = _addRowsRemaining < _level.maxAddRows;
+
+    if (_mistakes == 0 && !usedHint && !usedAddRow) {
+      return 3;
+    } else if (_mistakes <= 1 && !(usedHint && usedAddRow)) {
+      return 2;
+    }
+    return 1;
   }
 
   /// Shows the score summary and acts on the button the player picks. The
@@ -469,6 +495,8 @@ class _GameScreenState extends State<GameScreen> {
         matchScore: _score,
         timeBonus: timeBonus,
         targetScore: _level.targetScore,
+        stars: _calculateStars(completed: completed),
+        failTitle: _mistakes >= _maxMistakes ? 'Out of Lives!' : "Time's Up!",
       ),
       hasNextLevel: widget.hasNextLevel,
       saved: saved,
@@ -704,6 +732,19 @@ class _GameScreenState extends State<GameScreen> {
                 ],
               ),
             ),
+          ),
+          const SizedBox(width: 8),
+          // Lives (3 hearts)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(_maxMistakes, (i) {
+              final alive = i < (_maxMistakes - _mistakes);
+              return Icon(
+                alive ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                size: 18,
+                color: alive ? Colors.redAccent : Colors.grey.shade400,
+              );
+            }),
           ),
           const SizedBox(width: 8),
           _RoundButton(
