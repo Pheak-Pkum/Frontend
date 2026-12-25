@@ -148,37 +148,39 @@ class _Greeting extends StatelessWidget {
       children: [
         // One short Khmer line (the English is kept for screen readers), so
         // the welcome below it stays the only bilingual pair up here.
-        FadeSlideIn(
-          child: Semantics(
-            label: greeting,
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.waving_hand_rounded,
-                  size: 18,
-                  color: Color(0xFFFFD66B),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: ExcludeSemantics(
-                    child: Text(
-                      greetingKm,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: khmerText(
-                        14,
-                        weight: FontWeight.w700,
-                        color: Colors.white.withValues(alpha: 0.92),
-                        height: 1.55,
+        if (signedIn) ...[
+          FadeSlideIn(
+            child: Semantics(
+              label: greeting,
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.waving_hand_rounded,
+                    size: 18,
+                    color: AppTheme.accentOrange,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: ExcludeSemantics(
+                      child: Text(
+                        greetingKm,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: khmerText(
+                          14,
+                          weight: FontWeight.w700,
+                          color: AppTheme.primary,
+                          height: 1.55,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 8),
+          const SizedBox(height: 8),
+        ],
         FadeSlideIn(
           delay: const Duration(milliseconds: 90),
           child: BilingualText(
@@ -186,9 +188,10 @@ class _Greeting extends StatelessWidget {
                 ? HomeText.welcomeBack(name)
                 : HomeText.guestWelcome,
             english: signedIn ? 'Welcome back, $name' : 'Welcome, Guest',
-            khmerSize: 25,
-            englishSize: 17,
-            color: Colors.white,
+            khmerSize: 28,
+            englishSize: 18,
+            color: AppTheme.ink,
+            englishColor: AppTheme.primary,
             englishWeight: FontWeight.w600,
           ),
         ),
@@ -211,9 +214,11 @@ class _BrandMark extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.18),
+          color: Colors.white,
           borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.28)),
+          boxShadow: const [
+            BoxShadow(color: Color(0xFFA9D3F0), offset: Offset(0, 3)),
+          ],
         ),
         child: FittedBox(
           child: ExcludeSemantics(
@@ -222,7 +227,7 @@ class _BrandMark extends StatelessWidget {
               style: khmerText(
                 16,
                 weight: FontWeight.w800,
-                color: Colors.white,
+                color: AppTheme.primary,
               ),
             ),
           ),
@@ -248,9 +253,11 @@ class _RankChip extends StatelessWidget {
         child: Ink(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.18),
+            color: Colors.white,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+            boxShadow: const [
+              BoxShadow(color: Color(0xFFA9D3F0), offset: Offset(0, 3)),
+            ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -258,7 +265,7 @@ class _RankChip extends StatelessWidget {
               const Icon(
                 Icons.emoji_events_rounded,
                 size: 16,
-                color: Color(0xFFFFD66B),
+                color: AppTheme.accentOrange,
               ),
               const SizedBox(width: 6),
               Text(
@@ -266,7 +273,7 @@ class _RankChip extends StatelessWidget {
                 style: khmerText(
                   13,
                   weight: FontWeight.w800,
-                  color: Colors.white,
+                  color: AppTheme.ink,
                 ),
               ),
             ],
@@ -294,10 +301,7 @@ class _AvatarButton extends StatelessWidget {
           padding: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.7),
-              width: 2,
-            ),
+            border: Border.all(color: Colors.white, width: 3),
           ),
           child: PlayerAvatar(name: name, size: 38, solid: true),
         ),
@@ -312,20 +316,27 @@ class _GuestChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: const BilingualText(
-        khmer: HomeText.guest,
-        english: 'Guest',
-        khmerSize: 13,
-        englishSize: 10,
         color: Colors.white,
-        alignment: CrossAxisAlignment.center,
-        khmerMaxLines: 1,
-        englishMaxLines: 1,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [
+          BoxShadow(color: Color(0xFFA9D3F0), offset: Offset(0, 3)),
+        ],
+      ),
+      child: Semantics(
+        label: 'Guest',
+        child: ExcludeSemantics(
+          child: Text(
+            HomeText.guest,
+            maxLines: 1,
+            style: khmerText(
+              13,
+              weight: FontWeight.w800,
+              color: AppTheme.primary,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -345,9 +356,16 @@ class _TierPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: const [
+          BoxShadow(color: Color(0xFFA9D3F0), offset: Offset(0, 5)),
+          BoxShadow(
+            color: Color(0x2638B6FF),
+            blurRadius: 22,
+            offset: Offset(0, 12),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -365,7 +383,8 @@ class _TierPanel extends StatelessWidget {
                         english: tier.tier.name,
                         khmerSize: 17,
                         englishSize: 13,
-                        color: Colors.white,
+                        color: AppTheme.ink,
+                        englishColor: AppTheme.textSecondary,
                         khmerMaxLines: 1,
                         englishMaxLines: 1,
                       ),
@@ -376,7 +395,7 @@ class _TierPanel extends StatelessWidget {
                       style: khmerText(
                         13,
                         weight: FontWeight.w800,
-                        color: Colors.white,
+                        color: AppTheme.primary,
                       ),
                     ),
                   ],
@@ -384,8 +403,8 @@ class _TierPanel extends StatelessWidget {
                 const SizedBox(height: 8),
                 AnimatedBar(
                   value: tier.fraction,
-                  color: const Color(0xFFFFD66B),
-                  trackColor: Colors.white.withValues(alpha: 0.22),
+                  color: AppTheme.accentOrange,
+                  trackColor: AppTheme.primaryLight,
                 ),
                 const SizedBox(height: 6),
                 BilingualText(
@@ -398,7 +417,7 @@ class _TierPanel extends StatelessWidget {
                   khmerSize: 12,
                   englishSize: 11,
                   khmerWeight: FontWeight.w600,
-                  color: Colors.white.withValues(alpha: 0.9),
+                  color: AppTheme.textSecondary,
                 ),
               ],
             ),
@@ -416,52 +435,98 @@ class _GuestPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        BilingualText(
-          khmer: HomeText.guestIntro,
-          english: 'Play as a guest, or sign in to save your progress.',
-          khmerSize: 13.5,
-          englishSize: 12.5,
-          khmerWeight: FontWeight.w600,
-          color: Colors.white.withValues(alpha: 0.92),
-          khmerMaxLines: 2,
-          englishMaxLines: 2,
-        ),
-        const SizedBox(height: 16),
-        Pressable(
-          child: PulseGlow(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(40),
-            blur: 22,
-            child: FilledButton.icon(
-              onPressed: onSignIn,
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppTheme.primary,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 22,
-                  vertical: 6,
+    // A frosted card holds the invitation and a bright yellow button, which
+    // stands out on the purple far better than a white one.
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: const [
+          BoxShadow(color: Color(0xFFA9D3F0), offset: Offset(0, 5)),
+          BoxShadow(
+            color: Color(0x2638B6FF),
+            blurRadius: 22,
+            offset: Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFFCA28),
+                  shape: BoxShape.circle,
                 ),
-                shape: const StadiumBorder(),
+                child: const Icon(
+                  Icons.emoji_events_rounded,
+                  size: 22,
+                  color: Color(0xFF5A3E00),
+                ),
               ),
-              icon: const Icon(Icons.login_rounded, size: 20),
-              label: const BilingualText(
-                khmer: HomeText.signIn,
-                english: 'Sign in',
-                khmerSize: 15,
-                englishSize: 11.5,
-                color: AppTheme.primary,
-                alignment: CrossAxisAlignment.center,
-                khmerMaxLines: 1,
-                englishMaxLines: 1,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Semantics(
+                  label: 'Play as a guest, or sign in to save your progress.',
+                  child: ExcludeSemantics(
+                    child: Text(
+                      HomeText.guestIntro,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: khmerText(
+                        14,
+                        weight: FontWeight.w700,
+                        color: AppTheme.ink,
+                        height: 1.6,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Pressable(
+            child: PulseGlow(
+              color: const Color(0xFFFFCA28),
+              borderRadius: BorderRadius.circular(40),
+              blur: 22,
+              child: FilledButton.icon(
+                onPressed: onSignIn,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFFFCA28),
+                  foregroundColor: AppTheme.ink,
+                  elevation: 0,
+                  shadowColor: Colors.transparent,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: const StadiumBorder(),
+                ),
+                icon: const Icon(Icons.login_rounded, size: 22),
+                label: Semantics(
+                  label: 'Sign in',
+                  child: ExcludeSemantics(
+                    child: Text(
+                      HomeText.signIn,
+                      maxLines: 1,
+                      style: khmerText(
+                        17,
+                        weight: FontWeight.w800,
+                        color: AppTheme.ink,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

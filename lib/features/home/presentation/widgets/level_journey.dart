@@ -142,6 +142,9 @@ class _JourneyCard extends StatelessWidget {
     final name = level.name;
     final khmer = HomeText.category(name.english, name.khmer);
     final radius = BorderRadius.circular(20);
+    // Soft, slightly greyed tints of the difficulty colour: never glaring.
+    final tint = style.color;
+    final muted = Color.lerp(tint, const Color(0xFF7A8794), 0.35)!;
 
     Widget card = Material(
       type: MaterialType.transparency,
@@ -151,19 +154,27 @@ class _JourneyCard extends StatelessWidget {
         child: Ink(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: locked ? const Color(0xFFF0F2F7) : AppTheme.surface,
+            color: locked
+                ? const Color(0xFFF0F2F7)
+                : Color.lerp(tint, Colors.white, 0.94),
             borderRadius: radius,
             border: Border.all(
               color: isCurrent
-                  ? AppTheme.primary
+                  ? Color.lerp(tint, Colors.white, 0.45)!
                   : locked
                   ? AppTheme.border
-                  : style.color.withValues(alpha: 0.22),
-              width: isCurrent ? 2 : 1,
+                  : Color.lerp(tint, Colors.white, 0.75)!,
+              width: 2,
             ),
-            boxShadow: locked || isCurrent
+            boxShadow: locked
                 ? null
-                : softShadow(opacity: 0.07, blur: 18, y: 8),
+                : [
+                    BoxShadow(
+                      color: Color.lerp(tint, Colors.white, 0.65)!,
+                      offset: const Offset(0, 5),
+                    ),
+                    ...softShadow(opacity: 0.06, blur: 16, y: 10),
+                  ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,8 +186,8 @@ class _JourneyCard extends StatelessWidget {
                     size: 42,
                     background: locked
                         ? AppTheme.border
-                        : style.color.withValues(alpha: 0.14),
-                    color: locked ? AppTheme.textSecondary : style.color,
+                        : Color.lerp(tint, Colors.white, 0.85)!,
+                    color: locked ? AppTheme.textSecondary : muted,
                   ),
                   const Spacer(),
                   _StateBadge(level: level, isCurrent: isCurrent),
@@ -202,7 +213,7 @@ class _JourneyCard extends StatelessWidget {
                 ),
               const SizedBox(height: 6),
               _DifficultyTag(
-                color: locked ? AppTheme.textSecondary : style.color,
+                color: locked ? AppTheme.textSecondary : muted,
                 khmer: HomeText.difficulty(level.level.difficulty),
                 english: level.level.difficulty,
               ),
@@ -217,7 +228,7 @@ class _JourneyCard extends StatelessWidget {
     // The level to play next glows softly.
     if (isCurrent) {
       card = PulseGlow(
-        color: AppTheme.primary,
+        color: Color.lerp(tint, Colors.white, 0.4)!,
         borderRadius: radius,
         blur: 20,
         child: card,
@@ -256,7 +267,7 @@ class _StateBadge extends StatelessWidget {
     final Color background;
     final Widget child;
     if (level.isCompleted) {
-      background = AppTheme.success;
+      background = const Color.fromARGB(255, 182, 239, 190);
       child = const Icon(Icons.check_rounded, size: 18, color: Colors.white);
     } else if (!level.isUnlocked) {
       background = AppTheme.border;
@@ -266,7 +277,9 @@ class _StateBadge extends StatelessWidget {
         color: AppTheme.textSecondary,
       );
     } else {
-      background = isCurrent ? AppTheme.primary : AppTheme.primaryLight;
+      background = isCurrent
+          ? Color.lerp(AppTheme.primary, Colors.white, 0.2)!
+          : AppTheme.primaryLight;
       child = Text(
         '${level.number}',
         style: khmerText(

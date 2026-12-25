@@ -110,7 +110,7 @@ class _WordMatchPairState extends State<WordMatchPair>
                   child: WordTile(
                     text: widget.khmer,
                     fill: Colors.white,
-                    edge: const Color(0xFFD7DBF5),
+                    edge: const Color(0xFFBFD9EC),
                     ink: AppTheme.primary,
                     fontSize: 17,
                   ),

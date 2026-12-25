@@ -164,7 +164,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final rank = _rankText(signedIn, progress);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemUiOverlayStyle.dark,
       child: RefreshIndicator(
         onRefresh: _refresh,
         child: SingleChildScrollView(

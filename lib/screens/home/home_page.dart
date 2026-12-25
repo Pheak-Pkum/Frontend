@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_constants.dart';
-import '../../core/theme/app_theme.dart';
 import '../../features/home/presentation/home_dashboard.dart';
 import '../../features/home/presentation/widgets/app_nav_bar.dart';
 import '../../providers/app_data.dart';
@@ -30,7 +29,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.canvas,
+      backgroundColor: const Color(0xFFEAF5FF),
       bottomNavigationBar: const AppNavBar(currentIndex: 0),
       body: HomeDashboard(
         onOpenLevels: () => _openTab(1),

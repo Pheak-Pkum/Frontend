@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../progress/presentation/widgets/motion.dart';
 import '../../../progress/presentation/widgets/progress_styles.dart';
 
@@ -80,9 +81,9 @@ class _HeroBackdropState extends State<HeroBackdrop>
                 begin: Alignment(-1 + 0.5 * math.sin(t), -1),
                 end: Alignment(1, 1 - 0.5 * math.cos(t)),
                 colors: const [
-                  Color(0xFF4C61E0),
-                  Color(0xFF6458E6),
-                  Color(0xFF7B55E8),
+                  Color(0xFFBFE4FF),
+                  Color(0xFFD3EBFF),
+                  Color(0xFFEAF5FF),
                 ],
               ),
             ),
@@ -92,6 +93,16 @@ class _HeroBackdropState extends State<HeroBackdrop>
                   top: -90 + 12 * math.sin(t),
                   right: -70,
                   child: const _Bubble(size: 230, opacity: 0.10),
+                ),
+                Positioned(
+                  top: 70 + 8 * math.cos(t),
+                  left: -26,
+                  child: const _Dot(size: 70, color: Color(0xFFF7E3A1)),
+                ),
+                Positioned(
+                  bottom: 96,
+                  right: -22 + 6 * math.sin(t),
+                  child: const _Dot(size: 54, color: Color(0xFFF8DCCB)),
                 ),
                 Positioned(
                   bottom: -80,
@@ -115,7 +126,7 @@ class _HeroBackdropState extends State<HeroBackdrop>
                               style: khmerText(
                                 size,
                                 weight: FontWeight.w800,
-                                color: Colors.white.withValues(alpha: 0.11),
+                                color: AppTheme.primary.withValues(alpha: 0.13),
                               ),
                             ),
                           ),
@@ -131,9 +142,9 @@ class _HeroBackdropState extends State<HeroBackdrop>
                         child: Icon(
                           Icons.star_rounded,
                           size: size,
-                          color: Colors.white.withValues(
+                          color: AppTheme.accentYellow.withValues(
                             alpha:
-                                0.22 + 0.4 * _twinkle(t + phase * 2 * math.pi),
+                                0.35 + 0.6 * _twinkle(t + phase * 2 * math.pi),
                           ),
                         ),
                       ),
@@ -149,7 +160,7 @@ class _HeroBackdropState extends State<HeroBackdrop>
                         style: khmerText(
                           112,
                           weight: FontWeight.w800,
-                          color: Colors.white.withValues(alpha: 0.06),
+                          color: AppTheme.primary.withValues(alpha: 0.07),
                         ),
                       ),
                     ),
@@ -167,6 +178,26 @@ class _HeroBackdropState extends State<HeroBackdrop>
   static double _twinkle(double angle) => (math.sin(angle * 2) + 1) / 2;
 }
 
+/// A soft coloured circle (yellow or orange) peeking in from the edge.
+class _Dot extends StatelessWidget {
+  const _Dot({required this.size, required this.color});
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: color.withValues(alpha: 0.85),
+      ),
+    );
+  }
+}
+
 class _Bubble extends StatelessWidget {
   const _Bubble({required this.size, required this.opacity});
 
@@ -180,7 +211,7 @@ class _Bubble extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Colors.white.withValues(alpha: opacity),
+        color: Colors.white.withValues(alpha: opacity * 5),
       ),
     );
   }

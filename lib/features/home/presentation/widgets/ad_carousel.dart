@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/bilingual_text.dart';
 import '../../../progress/presentation/widgets/motion.dart';
-import '../../../progress/presentation/widgets/progress_styles.dart';
 import '../../domain/home_ad.dart';
 import '../home_text.dart';
 import 'effects.dart';
@@ -143,7 +142,11 @@ class _AdCarouselState extends State<AdCarousel> {
                 final ad = ads[page % ads.length];
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: _AdCard(ad: ad, onTap: () => widget.onTap(ad)),
+                  child: _AdCard(
+                    ad: ad,
+                    variant: page % ads.length,
+                    onTap: () => widget.onTap(ad),
+                  ),
                 );
               },
             ),
@@ -257,22 +260,49 @@ class _Arrow extends StatelessWidget {
   }
 }
 
+/// Colour schemes the banners cycle through: orange, green and sky blue.
+class _AdPalette {
+  const _AdPalette(this.top, this.bottom, this.edge, this.cta);
+
+  final Color top;
+  final Color bottom;
+  final Color edge;
+  final Color cta;
+
+  static const List<_AdPalette> all = [
+    // Pale gradient, deeper bottom edge, and one strong colour for the button.
+    _AdPalette(
+      Color(0xFFFFF1E0),
+      Color(0xFFFFDDB8),
+      Color(0xFFF3C592),
+      Color(0xFFF2742A),
+    ),
+    _AdPalette(
+      Color(0xFFE6F8EA),
+      Color(0xFFC6EDD2),
+      Color(0xFF9ED7B0),
+      Color(0xFF22A84F),
+    ),
+    _AdPalette(
+      Color(0xFFE3F4FF),
+      Color(0xFFBFE2FA),
+      Color(0xFF93C9EC),
+      Color(0xFF1C8FCB),
+    ),
+  ];
+}
+
 class _AdCard extends StatelessWidget {
-  const _AdCard({required this.ad, required this.onTap});
+  const _AdCard({required this.ad, required this.variant, required this.onTap});
 
   final HomeAd ad;
+  final int variant;
   final VoidCallback onTap;
-
-  static const LinearGradient _gradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    stops: [0, 0.62, 1],
-    colors: [Color(0xFF4C61E0), Color(0xFF7B55E8), Color(0xFF14B88A)],
-  );
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(22);
+    final palette = _AdPalette.all[variant % _AdPalette.all.length];
+    final radius = BorderRadius.circular(24);
 
     return Pressable(
       child: Semantics(
@@ -280,56 +310,83 @@ class _AdCard extends StatelessWidget {
         label: '${ad.sponsored ? 'Sponsored' : 'Promotion'}: ${ad.titleEn}',
         onTap: onTap,
         excludeSemantics: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            boxShadow: softShadow(
-              color: const Color(0xFF7B55E8),
-              opacity: 0.28,
-              blur: 18,
-              y: 8,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: [
+                BoxShadow(color: palette.edge, offset: const Offset(0, 5)),
+                BoxShadow(
+                  color: palette.edge.withValues(alpha: 0.35),
+                  blurRadius: 18,
+                  offset: const Offset(0, 12),
+                ),
+              ],
             ),
-          ),
-          child: ClipRRect(
-            borderRadius: radius,
-            child: Material(
-              type: MaterialType.transparency,
-              child: Ink(
-                decoration: const BoxDecoration(gradient: _gradient),
-                child: InkWell(
-                  onTap: onTap,
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        right: -30,
-                        top: -40,
-                        child: Container(
-                          width: 130,
-                          height: 130,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.1),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: Material(
+                type: MaterialType.transparency,
+                child: Ink(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [palette.top, palette.bottom],
+                    ),
+                  ),
+                  child: InkWell(
+                    onTap: onTap,
+                    child: Stack(
+                      children: [
+                        Positioned(
+                          right: -30,
+                          top: -40,
+                          child: Container(
+                            width: 130,
+                            height: 130,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.55),
+                            ),
                           ),
                         ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: _Copy(ad: ad, onTap: onTap),
+                        Positioned(
+                          left: -24,
+                          bottom: -34,
+                          child: Container(
+                            width: 90,
+                            height: 90,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.4),
                             ),
-                            const SizedBox(width: 10),
-                            _Picture(url: ad.imageUrl),
-                          ],
+                          ),
                         ),
-                      ),
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: _Label(sponsored: ad.sponsored),
-                      ),
-                    ],
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: _Copy(ad: ad, ctaColor: palette.cta),
+                              ),
+                              const SizedBox(width: 10),
+                              _Picture(
+                                url: ad.imageUrl,
+                                action: ad.action,
+                                color: palette.cta,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: _Label(sponsored: ad.sponsored),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -342,10 +399,10 @@ class _AdCard extends StatelessWidget {
 }
 
 class _Copy extends StatelessWidget {
-  const _Copy({required this.ad, required this.onTap});
+  const _Copy({required this.ad, required this.ctaColor});
 
   final HomeAd ad;
-  final VoidCallback onTap;
+  final Color ctaColor;
 
   @override
   Widget build(BuildContext context) {
@@ -358,8 +415,8 @@ class _Copy extends StatelessWidget {
           english: ad.titleEn,
           khmerSize: 15,
           englishSize: 12,
-          color: Colors.white,
-          englishColor: Colors.white.withValues(alpha: 0.86),
+          color: AppTheme.ink,
+          englishColor: AppTheme.textSecondary,
           khmerMaxLines: 1,
           englishMaxLines: 1,
         ),
@@ -367,15 +424,21 @@ class _Copy extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: ctaColor,
             borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.darker(ctaColor),
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           child: BilingualText(
             khmer: ad.ctaKm,
             english: ad.ctaEn,
             khmerSize: 12,
             englishSize: 10,
-            color: AppTheme.primary,
+            color: Colors.white,
             alignment: CrossAxisAlignment.center,
             khmerMaxLines: 1,
             englishMaxLines: 1,
@@ -386,22 +449,32 @@ class _Copy extends StatelessWidget {
   }
 }
 
-/// The promotional picture, or an icon tile when there is none (or it fails).
+/// The promotional picture, or a bobbing icon tile when there is none (or it
+/// fails to load).
 class _Picture extends StatelessWidget {
-  const _Picture({required this.url});
+  const _Picture({
+    required this.url,
+    required this.action,
+    required this.color,
+  });
 
   final String? url;
+  final HomeAdAction action;
+  final Color color;
+
+  IconData get _icon => switch (action) {
+    HomeAdAction.signIn => Icons.cloud_done_rounded,
+    HomeAdAction.openLevels => Icons.sports_esports_rounded,
+    HomeAdAction.openRanking => Icons.emoji_events_rounded,
+    _ => Icons.celebration_rounded,
+  };
 
   @override
   Widget build(BuildContext context) {
     final fallback = Container(
-      color: Colors.white.withValues(alpha: 0.2),
+      color: Colors.white.withValues(alpha: 0.75),
       alignment: Alignment.center,
-      child: const Icon(
-        Icons.celebration_rounded,
-        size: 34,
-        color: Colors.white,
-      ),
+      child: _Bob(child: Icon(_icon, size: 38, color: color)),
     );
     final link = url;
 
@@ -409,11 +482,8 @@ class _Picture extends StatelessWidget {
       width: 84,
       height: 84,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.55),
-          width: 2,
-        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white, width: 2.5),
       ),
       clipBehavior: Clip.antiAlias,
       child: link == null || link.isEmpty
@@ -429,6 +499,56 @@ class _Picture extends StatelessWidget {
   }
 }
 
+/// Floats its child up and down, and tilts it a little. Still under reduced
+/// motion.
+class _Bob extends StatefulWidget {
+  const _Bob({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Bob> createState() => _BobState();
+}
+
+class _BobState extends State<_Bob> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (reducedMotion(context)) {
+      _controller.stop();
+      _controller.value = 0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
+        final t = Curves.easeInOut.transform(_controller.value);
+        return Transform.translate(
+          offset: Offset(0, -5 + 10 * t),
+          child: Transform.rotate(angle: -0.12 + 0.24 * t, child: child),
+        );
+      },
+    );
+  }
+}
+
 /// "ឧបត្ថម្ភ / Sponsored" or "ផ្សព្វផ្សាយ / Promotion", always visible.
 class _Label extends StatelessWidget {
   const _Label({required this.sponsored});
@@ -440,7 +560,7 @@ class _Label extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.28),
+        color: Colors.white.withValues(alpha: 0.8),
         borderRadius: BorderRadius.circular(10),
       ),
       child: BilingualText(
@@ -448,7 +568,7 @@ class _Label extends StatelessWidget {
         english: sponsored ? 'Sponsored' : 'Promotion',
         khmerSize: 9,
         englishSize: 8,
-        color: Colors.white,
+        color: AppTheme.ink,
         alignment: CrossAxisAlignment.center,
         khmerMaxLines: 1,
         englishMaxLines: 1,

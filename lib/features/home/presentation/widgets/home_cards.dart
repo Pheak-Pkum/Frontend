@@ -41,10 +41,16 @@ class HomeSectionHeader extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: AppTheme.primary.withValues(alpha: 0.12),
+                color: AppTheme.accentYellow,
                 borderRadius: BorderRadius.circular(12),
+                boxShadow: const [
+                  BoxShadow(
+                    color: AppTheme.accentYellowDark,
+                    offset: Offset(0, 3),
+                  ),
+                ],
               ),
-              child: Icon(icon, size: 20, color: AppTheme.primary),
+              child: Icon(icon, size: 20, color: AppTheme.ink),
             ),
             const SizedBox(width: 10),
           ],
@@ -129,7 +135,23 @@ class RankTeaserCard extends StatelessWidget {
         borderRadius: radius,
         child: Ink(
           padding: const EdgeInsets.all(16),
-          decoration: floatingCard(radius: 22),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFFF4CC), Color(0xFFFFE08A)],
+            ),
+            border: Border.all(color: const Color(0xFFFFD34D), width: 2),
+            boxShadow: const [
+              BoxShadow(color: Color(0xFFE0A818), offset: Offset(0, 5)),
+              BoxShadow(
+                color: Color(0x33FFCA28),
+                blurRadius: 18,
+                offset: Offset(0, 12),
+              ),
+            ],
+          ),
           child: Row(
             children: [
               Container(
@@ -191,7 +213,7 @@ class RankTeaserCard extends StatelessWidget {
                 width: 32,
                 height: 32,
                 decoration: const BoxDecoration(
-                  color: AppTheme.canvas,
+                  color: Colors.white,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(

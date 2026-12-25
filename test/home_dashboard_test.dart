@@ -113,7 +113,7 @@ void main() {
     expect(find.text("See who's on top"), findsOneWidget);
 
     // The hero button (the promo banner has a "Sign in" button too).
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.tap(find.widgetWithText(FilledButton, 'ចូលគណនី').first);
     await tester.pumpAndSettle();
 
     expect(find.text('Login page'), findsOneWidget);

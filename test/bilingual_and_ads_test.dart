@@ -111,7 +111,7 @@ void main() {
     expect(find.text('ឆ្មា'), findsOneWidget); // the matching tiles
     expect(find.text('Cat'), findsOneWidget);
     expect(find.text('ចូលគណនី'), findsOneWidget);
-    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.bySemanticsLabel('Sign in'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -128,7 +128,8 @@ void main() {
     expect(find.text('First promo'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(find.text('Second promo'), findsOneWidget);
     expect(find.text('First promo'), findsNothing);
@@ -147,7 +148,8 @@ void main() {
 
     await gesture.up();
     await tester.pump(const Duration(seconds: 12));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Second promo'), findsOneWidget);
   });
 
@@ -155,11 +157,13 @@ void main() {
     await _pumpAds(tester, [_first, _second]);
 
     await tester.tap(find.byTooltip('Next'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Second promo'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Previous'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('First promo'), findsOneWidget);
   });
 
@@ -169,11 +173,13 @@ void main() {
     await _pumpAds(tester, [_first, _second]);
 
     await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('Second promo'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.text('First promo'), findsOneWidget);
   });
 
@@ -186,7 +192,8 @@ void main() {
     addTearDown(mouse.removePointer);
 
     await tester.pump(const Duration(seconds: 5));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(find.text('Second promo'), findsOneWidget);
   });

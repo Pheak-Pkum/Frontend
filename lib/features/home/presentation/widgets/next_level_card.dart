@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/bilingual_text.dart';
 import '../../../progress/presentation/widgets/motion.dart';
 import '../../../progress/presentation/widgets/progress_styles.dart';
@@ -29,11 +30,14 @@ class NextLevelCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = DifficultyStyle.of(level.level.difficulty);
     final name = level.name;
     final khmer = HomeText.category(name.english, name.khmer);
-    final glow = style.gradient.colors.last;
-    final radius = BorderRadius.circular(26);
+    // One calm blue for every difficulty (the difficulty chip says which).
+    final base = AppTheme.primary;
+    final glow = base;
+    final pale1 = Color.lerp(base, Colors.white, 0.92)!;
+    final pale2 = Color.lerp(base, Colors.white, 0.82)!;
+    final radius = BorderRadius.circular(28);
 
     return Pressable(
       pressedScale: 0.98,
@@ -46,14 +50,26 @@ class NextLevelCard extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: radius,
-            boxShadow: softShadow(color: glow, opacity: 0.42, blur: 28, y: 12),
+            boxShadow: [
+              BoxShadow(
+                color: Color.lerp(base, Colors.white, 0.62)!,
+                offset: const Offset(0, 6),
+              ),
+              ...softShadow(color: glow, opacity: 0.12, blur: 26, y: 14),
+            ],
           ),
           child: ClipRRect(
             borderRadius: radius,
             child: Material(
               type: MaterialType.transparency,
               child: Ink(
-                decoration: BoxDecoration(gradient: style.gradient),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [pale1, pale2],
+                  ),
+                ),
                 child: InkWell(
                   onTap: onPlay,
                   child: Stack(
@@ -66,7 +82,7 @@ class NextLevelCard extends StatelessWidget {
                           height: 170,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.12),
+                            color: Colors.white.withValues(alpha: 0.35),
                           ),
                         ),
                       ),
@@ -82,7 +98,7 @@ class NextLevelCard extends StatelessWidget {
                               style: khmerText(
                                 60,
                                 weight: FontWeight.w800,
-                                color: Colors.white.withValues(alpha: 0.10),
+                                color: base.withValues(alpha: 0.14),
                               ),
                             ),
                           ),
@@ -102,6 +118,12 @@ class NextLevelCard extends StatelessWidget {
                                       FadeSlideIn(
                                         offset: 10,
                                         child: _Tag(
+                                          color: Color.lerp(
+                                            base,
+                                            Colors.white,
+                                            0.82,
+                                          )!,
+                                          textColor: AppTheme.darker(base),
                                           khmer:
                                               '${HomeText.tag(label)} · ${HomeText.level} ${level.number}',
                                           english:
@@ -124,9 +146,8 @@ class NextLevelCard extends StatelessWidget {
                                               child: CategoryIcon(
                                                 english: name.english,
                                                 size: 40,
-                                                background: Colors.white
-                                                    .withValues(alpha: 0.22),
-                                                color: Colors.white,
+                                                background: Colors.white,
+                                                color: base,
                                               ),
                                             ),
                                             Expanded(
@@ -139,7 +160,7 @@ class NextLevelCard extends StatelessWidget {
                                                       style: khmerText(
                                                         22,
                                                         weight: FontWeight.w800,
-                                                        color: Colors.white,
+                                                        color: AppTheme.ink,
                                                         height: 1.3,
                                                       ),
                                                     )
@@ -148,7 +169,9 @@ class NextLevelCard extends StatelessWidget {
                                                       english: name.english,
                                                       khmerSize: 22,
                                                       englishSize: 16,
-                                                      color: Colors.white,
+                                                      color: AppTheme.ink,
+                                                      englishColor: AppTheme
+                                                          .textSecondary,
                                                       englishWeight:
                                                           FontWeight.w600,
                                                     ),
@@ -160,7 +183,10 @@ class NextLevelCard extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                _PlayButton(color: glow),
+                                _PlayButton(
+                                  color: Color.lerp(base, Colors.white, 0.55)!,
+                                  icon: base,
+                                ),
                               ],
                             ),
                             const SizedBox(height: 14),
@@ -169,7 +195,7 @@ class NextLevelCard extends StatelessWidget {
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                for (final (i, chip) in _chips().indexed)
+                                for (final (i, chip) in _chips(base).indexed)
                                   FadeSlideIn(
                                     delay: Duration(milliseconds: 200 + 80 * i),
                                     offset: 8,
@@ -191,26 +217,30 @@ class NextLevelCard extends StatelessWidget {
     );
   }
 
-  List<Widget> _chips() {
+  List<Widget> _chips(Color accent) {
     final seconds = level.level.timeLimitSeconds;
     return [
       _InfoChip(
+        accent: accent,
         icon: Icons.bolt_rounded,
         khmer: HomeText.difficulty(level.level.difficulty),
         english: level.level.difficulty,
       ),
       _InfoChip(
+        accent: accent,
         icon: Icons.grid_view_rounded,
         khmer: '${level.level.pieceCount} ${HomeText.tiles}',
         english: '${level.level.pieceCount} tiles',
       ),
       _InfoChip(
+        accent: accent,
         icon: Icons.timer_outlined,
         khmer: '${formatDuration(seconds)} ${HomeText.minutes}',
         english: formatDuration(seconds),
       ),
       if (level.hasPlayed)
         _InfoChip(
+          accent: accent,
           icon: Icons.star_rounded,
           khmer: HomeText.best,
           english: 'Best ${formatNumber(level.bestScore)}',
@@ -282,7 +312,7 @@ class _FloatingLettersState extends State<_FloatingLetters>
                           style: khmerText(
                             34,
                             weight: FontWeight.w800,
-                            color: Colors.white.withValues(alpha: 0.13),
+                            color: AppTheme.ink.withValues(alpha: 0.07),
                           ),
                         ),
                       ),
@@ -298,8 +328,15 @@ class _FloatingLettersState extends State<_FloatingLetters>
 }
 
 class _Tag extends StatelessWidget {
-  const _Tag({required this.khmer, required this.english});
+  const _Tag({
+    required this.khmer,
+    required this.english,
+    required this.color,
+    required this.textColor,
+  });
 
+  final Color textColor;
+  final Color color;
   final String khmer;
   final String english;
 
@@ -308,7 +345,7 @@ class _Tag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.22),
+        color: color,
         borderRadius: BorderRadius.circular(16),
       ),
       child: BilingualText(
@@ -316,7 +353,7 @@ class _Tag extends StatelessWidget {
         english: english,
         khmerSize: 12,
         englishSize: 10,
-        color: Colors.white,
+        color: textColor,
         khmerMaxLines: 1,
         englishMaxLines: 1,
       ),
@@ -326,11 +363,13 @@ class _Tag extends StatelessWidget {
 
 class _InfoChip extends StatelessWidget {
   const _InfoChip({
+    required this.accent,
     required this.icon,
     required this.khmer,
     required this.english,
   });
 
+  final Color accent;
   final IconData icon;
   final String khmer;
   final String english;
@@ -340,20 +379,21 @@ class _InfoChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.2),
+        color: Colors.white.withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: Colors.white),
+          Icon(icon, size: 15, color: accent),
           const SizedBox(width: 6),
           BilingualText(
             khmer: khmer,
             english: english,
             khmerSize: 12,
             englishSize: 10.5,
-            color: Colors.white,
+            color: AppTheme.ink,
+            englishColor: AppTheme.textSecondary,
             khmerMaxLines: 1,
             englishMaxLines: 1,
           ),
@@ -365,37 +405,37 @@ class _InfoChip extends StatelessWidget {
 
 /// The round Play button, breathing with a soft glow.
 class _PlayButton extends StatelessWidget {
-  const _PlayButton({required this.color});
+  const _PlayButton({required this.color, required this.icon});
 
   final Color color;
+  final Color icon;
 
   @override
   Widget build(BuildContext context) {
     return PulseGlow(
-      color: Colors.white,
+      color: color,
       shape: BoxShape.circle,
       blur: 26,
       child: Container(
         padding: const EdgeInsets.all(5),
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: 0.25),
+          color: color.withValues(alpha: 0.35),
         ),
         child: Container(
           width: 58,
           height: 58,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: color,
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.15),
-                blurRadius: 14,
-                offset: const Offset(0, 6),
+                color: Color.lerp(color, Colors.black, 0.12)!,
+                offset: const Offset(0, 4),
               ),
             ],
           ),
-          child: Icon(Icons.play_arrow_rounded, size: 36, color: color),
+          child: Icon(Icons.play_arrow_rounded, size: 36, color: icon),
         ),
       ),
     );
