@@ -253,6 +253,13 @@ class _GameScreenState extends State<GameScreen> {
   void _onTileTap(int index) {
     if (_isGameOver || _tiles[index].cleared) return;
 
+    int? pairA;
+    int? pairB;
+    String? logTileA;
+    String? logTileB;
+    String? logWord;
+    String? logResult;
+
     setState(() {
       _hintIndices = [];
 
@@ -270,9 +277,17 @@ class _GameScreenState extends State<GameScreen> {
       final idxB = index;
       _selectedIndex = null;
 
+      final cleanA = _cleanKhmer(_tiles[idxA].char);
+      final cleanB = _cleanKhmer(_tiles[idxB].char);
+      final forward = '$cleanA$cleanB';
+
+      logTileA = cleanA;
+      logTileB = cleanB;
+
+      final matchedWord = _findMatchedWord(idxA, idxB);
+
       if (_canPair(idxA, idxB)) {
         _remember();
-        final matchedWord = _findMatchedWord(idxA, idxB);
         _tiles[idxA].cleared = true;
         _tiles[idxB].cleared = true;
         _pairsMatched++;
@@ -280,14 +295,104 @@ class _GameScreenState extends State<GameScreen> {
         if (matchedWord != null) {
           _lastMatchedWord = matchedWord;
           _score += 100;
+          logWord = matchedWord.word;
+          logResult = 'correct_category';
         } else {
           _score += 50;
+          logWord = forward;
+          logResult = 'correct_category';
         }
 
         _collapseFullRows();
         _refreshTarget();
         _checkLevelComplete();
       } else {
+        // Defer to Chuon Nath check outside setState
+        pairA = idxA;
+        pairB = idxB;
+      }
+    });
+
+    if (pairA != null && pairB != null) {
+      unawaited(_resolveNonTargetPair(pairA!, pairB!));
+      return;
+    }
+
+    if (logResult != null &&
+        logTileA != null &&
+        logTileB != null &&
+        logWord != null) {
+      unawaited(
+        _api.logMatchAttempt(
+          levelId: _level.id,
+          tileA: logTileA!,
+          tileB: logTileB!,
+          combinedWord: logWord!,
+          resultType: logResult!,
+        ),
+      );
+    }
+
+    final word = _lastMatchedWord;
+    if (word != null &&
+        _selectedIndex == null &&
+        !_isGameOver &&
+        logResult == 'correct_category') {
+      _showMatchedWord(word);
+    }
+  }
+
+  Future<void> _resolveNonTargetPair(int idxA, int idxB) async {
+    final cleanA = _cleanKhmer(_tiles[idxA].char);
+    final cleanB = _cleanKhmer(_tiles[idxB].char);
+    final forward = '$cleanA$cleanB';
+    final reverse = '$cleanB$cleanA';
+
+    final forwardExists = await _api.checkKhmerWord(forward);
+    final reverseExists = forwardExists
+        ? false
+        : await _api.checkKhmerWord(reverse);
+
+    if (!mounted || _isGameOver) return;
+
+    if (forwardExists || reverseExists) {
+      final validWord = forwardExists ? forward : reverse;
+      unawaited(
+        _api.logMatchAttempt(
+          levelId: _level.id,
+          tileA: cleanA,
+          tileB: cleanB,
+          combinedWord: validWord,
+          resultType: 'wrong_category',
+        ),
+      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+            content: Text(
+              '"$validWord" is a valid Khmer word, but not in this level (0 pts).',
+              style: AppTheme.kText(
+                size: 14,
+                weight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        );
+    } else {
+      unawaited(
+        _api.logMatchAttempt(
+          levelId: _level.id,
+          tileA: cleanA,
+          tileB: cleanB,
+          combinedWord: forward,
+          resultType: 'invalid',
+        ),
+      );
+      setState(() {
         _mistakes++;
         if (_mistakes >= _maxMistakes) {
           _timer?.cancel();
@@ -295,11 +400,7 @@ class _GameScreenState extends State<GameScreen> {
           final saved = _saveResult(completed: false, score: _score);
           unawaited(_showResult(completed: false, timeBonus: 0, saved: saved));
         }
-      }
-    });
-    final word = _lastMatchedWord;
-    if (word != null && _selectedIndex == null && !_isGameOver) {
-      _showMatchedWord(word);
+      });
     }
   }
 

@@ -206,6 +206,47 @@ class GameService {
   }
 
   void close() => _apiClient.close();
+
+  Future<void> logMatchAttempt({
+    int? userId,
+    required int levelId,
+    required String tileA,
+    required String tileB,
+    required String combinedWord,
+    required String
+    resultType, // "correct_category" | "wrong_category" | "invalid"
+  }) async {
+    try {
+      await _apiClient.post(
+        '/content/attempts',
+        body: {
+          'user_id': userId,
+          'level_id': levelId,
+          'tile_a': tileA,
+          'tile_b': tileB,
+          'combined_word': combinedWord,
+          'result_type': resultType,
+        },
+      );
+    } catch (_) {
+      // Non-blocking: never interrupt gameplay if logging fails
+    }
+  }
+
+  /// Checks whether a Khmer word exists in the Chuon Nath dictionary table.
+  Future<bool> checkKhmerWord(String word) async {
+    try {
+      final encoded = Uri.encodeQueryComponent(word);
+      final response = await _apiClient.get(
+        '/content/dictionary/check?word=$encoded',
+      );
+      if (response.statusCode != 200) return false;
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      return decoded is Map<String, dynamic> && decoded['exists'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
 }
 
 class AuthException implements Exception {
