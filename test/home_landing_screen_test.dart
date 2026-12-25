@@ -25,7 +25,7 @@ void main() {
     expect(find.text('សៀវ'), findsOneWidget);
     expect(find.text('ភៅ'), findsOneWidget);
     expect(find.text('PLAY'), findsOneWidget);
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.byTooltip('Home'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -75,7 +75,7 @@ void main() {
 
   testWidgets('a tab other than Home opens that page', (tester) async {
     await pumpLanding(tester);
-    await tester.tap(find.text('Profile'));
+    await tester.tap(find.byTooltip('Profile'));
     await tester.pumpAndSettle();
 
     expect(find.text('profile page'), findsOneWidget);

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../progress/presentation/widgets/stat_tile.dart';
+import '../home_text.dart';
 
 /// Games played, best score and stars, as three floating tiles.
 class HomeStatsRow extends StatelessWidget {
@@ -28,6 +29,7 @@ class HomeStatsRow extends StatelessWidget {
             color: AppTheme.primary,
             value: gamesPlayed,
             label: 'Games played',
+            khmerLabel: HomeText.gamesPlayed,
           ),
         ),
         const SizedBox(width: 12),
@@ -37,6 +39,7 @@ class HomeStatsRow extends StatelessWidget {
             color: const Color(0xFFF59E0B),
             value: bestScore,
             label: 'Best score',
+            khmerLabel: HomeText.bestScoreLabel,
           ),
         ),
         const SizedBox(width: 12),
@@ -47,6 +50,7 @@ class HomeStatsRow extends StatelessWidget {
             value: stars,
             suffix: maxStars > 0 ? ' / $maxStars' : '',
             label: 'Stars',
+            khmerLabel: HomeText.stars,
           ),
         ),
       ],

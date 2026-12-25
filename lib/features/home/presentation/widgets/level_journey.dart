@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/bilingual_text.dart';
+import '../../../progress/presentation/widgets/motion.dart';
 import '../../../progress/presentation/widgets/progress_styles.dart';
 import '../../../progress/presentation/widgets/star_rating.dart';
 import '../../domain/home_level.dart';
+import '../home_text.dart';
+import 'category_icons.dart';
+import 'effects.dart';
 
 /// Every level as a swipeable row of cards: cleared, up next, or locked.
 /// When the current level would be off screen the row scrolls to it, and it
@@ -32,7 +37,7 @@ class LevelJourney extends StatefulWidget {
 }
 
 class _LevelJourneyState extends State<LevelJourney> {
-  static const double _cardWidth = 150;
+  static const double _cardWidth = 158;
   static const double _gap = 12;
   static const double _step = _cardWidth + _gap;
 
@@ -94,7 +99,7 @@ class _LevelJourneyState extends State<LevelJourney> {
     final side = widget.sidePadding;
 
     return SizedBox(
-      height: 196,
+      height: 250,
       child: ListView.separated(
         controller: _controller,
         scrollDirection: Axis.horizontal,
@@ -103,10 +108,15 @@ class _LevelJourneyState extends State<LevelJourney> {
         separatorBuilder: (_, _) => const SizedBox(width: _gap),
         itemBuilder: (context, i) {
           final level = levels[i];
-          return _JourneyCard(
-            level: level,
-            isCurrent: level.index == widget.currentIndex,
-            onTap: () => widget.onTap(level),
+          // Cards arrive one after another, the first few at least.
+          return FadeSlideIn(
+            delay: Duration(milliseconds: 70 * (i < 6 ? i : 6)),
+            offset: 14,
+            child: _JourneyCard(
+              level: level,
+              isCurrent: level.index == widget.currentIndex,
+              onTap: () => widget.onTap(level),
+            ),
           );
         },
       ),
@@ -130,8 +140,89 @@ class _JourneyCard extends StatelessWidget {
     final locked = !level.isUnlocked;
     final style = DifficultyStyle.of(level.level.difficulty);
     final name = level.name;
-    final khmer = name.khmer;
+    final khmer = HomeText.category(name.english, name.khmer);
     final radius = BorderRadius.circular(20);
+
+    Widget card = Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: Ink(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: locked ? const Color(0xFFF0F2F7) : AppTheme.surface,
+            borderRadius: radius,
+            border: Border.all(
+              color: isCurrent
+                  ? AppTheme.primary
+                  : locked
+                  ? AppTheme.border
+                  : style.color.withValues(alpha: 0.22),
+              width: isCurrent ? 2 : 1,
+            ),
+            boxShadow: locked || isCurrent
+                ? null
+                : softShadow(opacity: 0.07, blur: 18, y: 8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CategoryIcon(
+                    english: name.english,
+                    size: 42,
+                    background: locked
+                        ? AppTheme.border
+                        : style.color.withValues(alpha: 0.14),
+                    color: locked ? AppTheme.textSecondary : style.color,
+                  ),
+                  const Spacer(),
+                  _StateBadge(level: level, isCurrent: isCurrent),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (khmer == null)
+                Text(
+                  name.english,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: khmerText(14, weight: FontWeight.w800, height: 1.3),
+                )
+              else
+                BilingualText(
+                  khmer: khmer,
+                  english: name.english,
+                  khmerSize: 15,
+                  englishSize: 12,
+                  englishColor: AppTheme.textSecondary,
+                  khmerMaxLines: 2,
+                  englishMaxLines: 1,
+                ),
+              const SizedBox(height: 6),
+              _DifficultyTag(
+                color: locked ? AppTheme.textSecondary : style.color,
+                khmer: HomeText.difficulty(level.level.difficulty),
+                english: level.level.difficulty,
+              ),
+              const Spacer(),
+              _Footer(level: level, isCurrent: isCurrent),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    // The level to play next glows softly.
+    if (isCurrent) {
+      card = PulseGlow(
+        color: AppTheme.primary,
+        borderRadius: radius,
+        blur: 20,
+        child: card,
+      );
+    }
 
     return Semantics(
       button: true,
@@ -140,84 +231,22 @@ class _JourneyCard extends StatelessWidget {
           : 'Level ${level.number}, ${name.english}',
       onTap: onTap,
       excludeSemantics: true,
-      child: Opacity(
-        opacity: locked ? 0.62 : 1,
-        child: SizedBox(
-          width: _LevelJourneyState._cardWidth,
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: radius,
-              child: Ink(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: locked ? const Color(0xFFF0F2F7) : AppTheme.surface,
-                  borderRadius: radius,
-                  border: Border.all(
-                    color: isCurrent
-                        ? AppTheme.primary
-                        : locked
-                        ? AppTheme.border
-                        : Colors.transparent,
-                    width: isCurrent ? 2 : 1,
-                  ),
-                  boxShadow: locked
-                      ? null
-                      : softShadow(opacity: 0.07, blur: 18, y: 8),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        _NumberBadge(level: level, isCurrent: isCurrent),
-                        const Spacer(),
-                        _DifficultyTag(
-                          color: style.color,
-                          label: level.level.difficulty,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      name.english,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: khmerText(
-                        14,
-                        weight: FontWeight.w800,
-                        height: 1.25,
-                      ),
-                    ),
-                    if (khmer != null) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        khmer,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: khmerText(
-                          12,
-                          color: AppTheme.textSecondary,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                    const Spacer(),
-                    _Footer(level: level, isCurrent: isCurrent),
-                  ],
-                ),
-              ),
-            ),
-          ),
+      child: Pressable(
+        // A locked card barely reacts: it cannot be played yet.
+        pressedScale: locked ? 0.99 : 0.96,
+        hoverScale: locked ? 1.0 : 1.03,
+        child: Opacity(
+          opacity: locked ? 0.7 : 1,
+          child: SizedBox(width: _LevelJourneyState._cardWidth, child: card),
         ),
       ),
     );
   }
 }
 
-class _NumberBadge extends StatelessWidget {
-  const _NumberBadge({required this.level, required this.isCurrent});
+/// Cleared (tick), up next / open (its number) or locked (padlock).
+class _StateBadge extends StatelessWidget {
+  const _StateBadge({required this.level, required this.isCurrent});
 
   final HomeLevel level;
   final bool isCurrent;
@@ -228,12 +257,12 @@ class _NumberBadge extends StatelessWidget {
     final Widget child;
     if (level.isCompleted) {
       background = AppTheme.success;
-      child = const Icon(Icons.check_rounded, size: 19, color: Colors.white);
+      child = const Icon(Icons.check_rounded, size: 18, color: Colors.white);
     } else if (!level.isUnlocked) {
       background = AppTheme.border;
       child = const Icon(
         Icons.lock_rounded,
-        size: 16,
+        size: 15,
         color: AppTheme.textSecondary,
       );
     } else {
@@ -241,7 +270,7 @@ class _NumberBadge extends StatelessWidget {
       child = Text(
         '${level.number}',
         style: khmerText(
-          14,
+          13,
           weight: FontWeight.w800,
           color: isCurrent ? Colors.white : AppTheme.primary,
         ),
@@ -249,8 +278,8 @@ class _NumberBadge extends StatelessWidget {
     }
 
     return Container(
-      width: 34,
-      height: 34,
+      width: 30,
+      height: 30,
       alignment: Alignment.center,
       decoration: BoxDecoration(color: background, shape: BoxShape.circle),
       child: child,
@@ -259,25 +288,37 @@ class _NumberBadge extends StatelessWidget {
 }
 
 class _DifficultyTag extends StatelessWidget {
-  const _DifficultyTag({required this.color, required this.label});
+  const _DifficultyTag({
+    required this.color,
+    required this.khmer,
+    required this.english,
+  });
 
   final Color color;
-  final String label;
+  final String khmer;
+  final String english;
 
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           width: 7,
           height: 7,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: khmerText(11, weight: FontWeight.w700, color: color),
+        const SizedBox(width: 5),
+        Flexible(
+          child: BilingualText(
+            khmer: khmer,
+            english: english,
+            khmerSize: 11,
+            englishSize: 10,
+            color: color,
+            khmerWeight: FontWeight.w700,
+            khmerMaxLines: 1,
+            englishMaxLines: 1,
+          ),
         ),
       ],
     );
@@ -297,22 +338,27 @@ class _Footer extends StatelessWidget {
         children: [
           const Icon(
             Icons.lock_outline_rounded,
-            size: 14,
+            size: 16,
             color: AppTheme.textSecondary,
           ),
-          const SizedBox(width: 4),
-          Text(
-            'Locked',
-            style: khmerText(
-              12,
-              weight: FontWeight.w600,
+          const SizedBox(width: 5),
+          const Flexible(
+            child: BilingualText(
+              khmer: HomeText.locked,
+              english: 'Locked',
+              khmerSize: 12,
+              englishSize: 10.5,
               color: AppTheme.textSecondary,
+              khmerWeight: FontWeight.w700,
+              khmerMaxLines: 1,
+              englishMaxLines: 1,
             ),
           ),
         ],
       );
     }
 
+    // Real progress only: the stars and best score the player has earned.
     if (level.hasPlayed) {
       return Row(
         children: [
@@ -332,7 +378,7 @@ class _Footer extends StatelessWidget {
 
     final foreground = isCurrent ? Colors.white : AppTheme.primary;
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
+      padding: const EdgeInsets.fromLTRB(8, 2, 14, 2),
       decoration: BoxDecoration(
         color: isCurrent ? AppTheme.primary : AppTheme.primaryLight,
         borderRadius: BorderRadius.circular(20),
@@ -340,11 +386,16 @@ class _Footer extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.play_arrow_rounded, size: 16, color: foreground),
-          const SizedBox(width: 2),
-          Text(
-            'Play',
-            style: khmerText(12, weight: FontWeight.w800, color: foreground),
+          Icon(Icons.play_arrow_rounded, size: 18, color: foreground),
+          const SizedBox(width: 3),
+          BilingualText(
+            khmer: HomeText.play,
+            english: 'Play',
+            khmerSize: 12,
+            englishSize: 10.5,
+            color: foreground,
+            khmerMaxLines: 1,
+            englishMaxLines: 1,
           ),
         ],
       ),

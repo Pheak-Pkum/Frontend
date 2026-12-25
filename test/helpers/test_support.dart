@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/core/network/auth_interceptor.dart';
 import 'package:frontend/providers/auth_provider.dart';
 import 'package:frontend/services/auth_service.dart';
@@ -163,4 +164,12 @@ Future<http.Response> serveSampleApi(http.Request request) async {
     return jsonResponse(sampleLeaderboardJson());
   }
   return jsonResponse({'detail': 'Not found'}, 404);
+}
+
+/// Asks for reduced motion, as a player can in the system settings. Home's
+/// decorative animations then stand still, so `pumpAndSettle` can finish.
+void reduceMotion(WidgetTester tester) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 }

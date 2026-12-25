@@ -30,7 +30,8 @@ class AppNavBar extends StatelessWidget {
     Navigator.of(context).pushReplacementNamed(tabRoutes[index]);
   }
 
-  /// (icon, selected icon, label) for each tab, in order.
+  /// (icon, selected icon, name) for each tab, in order. The name is not
+  /// shown: it is the tooltip and what screen readers say.
   static const List<(IconData, IconData, String)> _tabs = [
     (Icons.home_outlined, Icons.home_rounded, 'Home'),
     (Icons.grid_view_outlined, Icons.grid_view_rounded, 'Level'),
@@ -66,7 +67,7 @@ class AppNavBar extends StatelessWidget {
                 elevation: 0,
                 indicatorColor: AppTheme.primaryLight,
                 indicatorShape: const StadiumBorder(),
-                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+                labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
                 labelTextStyle: WidgetStateProperty.resolveWith((states) {
                   final selected = states.contains(WidgetState.selected);
                   return khmerText(

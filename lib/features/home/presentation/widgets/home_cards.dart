@@ -1,20 +1,31 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../levels/domain/game_level.dart';
+import '../../../../core/widgets/bilingual_text.dart';
 import '../../../progress/presentation/widgets/progress_styles.dart';
+import '../home_text.dart';
 
 /// A section title with an optional action on the right ("See all").
 class HomeSectionHeader extends StatelessWidget {
   const HomeSectionHeader({
     super.key,
     required this.title,
+    this.khmerTitle,
     this.action,
+    this.khmerAction,
     this.onAction,
+    this.icon,
   });
 
+  /// A small icon shown before the title.
+  final IconData? icon;
+
   final String title;
+
+  /// [title] in Khmer, shown above it.
+  final String? khmerTitle;
   final String? action;
+  final String? khmerAction;
   final VoidCallback? onAction;
 
   @override
@@ -25,8 +36,30 @@ class HomeSectionHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 0, 8, 0),
       child: Row(
         children: [
+          if (icon != null) ...[
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppTheme.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, size: 20, color: AppTheme.primary),
+            ),
+            const SizedBox(width: 10),
+          ],
           Expanded(
-            child: Text(title, style: khmerText(18, weight: FontWeight.w800)),
+            child: khmerTitle == null
+                ? Text(title, style: khmerText(18, weight: FontWeight.w800))
+                : BilingualText(
+                    khmer: khmerTitle!,
+                    english: title,
+                    khmerSize: 18,
+                    englishSize: 13,
+                    englishColor: AppTheme.textSecondary,
+                    khmerMaxLines: 1,
+                    englishMaxLines: 1,
+                  ),
           ),
           if (label != null)
             TextButton(
@@ -34,14 +67,26 @@ class HomeSectionHeader extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    label,
-                    style: khmerText(
-                      14,
-                      weight: FontWeight.w700,
+                  if (khmerAction == null)
+                    Text(
+                      label,
+                      style: khmerText(
+                        14,
+                        weight: FontWeight.w700,
+                        color: AppTheme.primary,
+                      ),
+                    )
+                  else
+                    BilingualText(
+                      khmer: khmerAction!,
+                      english: label,
+                      khmerSize: 13,
+                      englishSize: 11,
                       color: AppTheme.primary,
+                      alignment: CrossAxisAlignment.end,
+                      khmerMaxLines: 1,
+                      englishMaxLines: 1,
                     ),
-                  ),
                   const Icon(
                     Icons.chevron_right_rounded,
                     size: 20,
@@ -56,92 +101,6 @@ class HomeSectionHeader extends StatelessWidget {
   }
 }
 
-/// One Khmer word from the dictionary, a different one each day.
-class WordOfTheDayCard extends StatelessWidget {
-  const WordOfTheDayCard({super.key, required this.word});
-
-  final WordEntry word;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: floatingCard(radius: 22),
-      child: Row(
-        children: [
-          Container(
-            height: 76,
-            constraints: const BoxConstraints(minWidth: 76, maxWidth: 124),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              gradient: brandGradient,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                word.word,
-                style: khmerText(
-                  30,
-                  weight: FontWeight.w800,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 14,
-                      color: Color(0xFFF59E0B),
-                    ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        'WORD OF THE DAY',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: khmerText(
-                          11,
-                          weight: FontWeight.w800,
-                          color: const Color(0xFFB7791F),
-                          letterSpacing: 1,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                if (word.romanization.isNotEmpty)
-                  Text(
-                    word.romanization,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: khmerText(18, weight: FontWeight.w800),
-                  ),
-                if (word.meaningEn.isNotEmpty)
-                  Text(
-                    word.meaningEn,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: khmerText(14, color: AppTheme.textSecondary),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// The player's place on the leaderboard, opening the Ranking tab.
 class RankTeaserCard extends StatelessWidget {
   const RankTeaserCard({
@@ -149,11 +108,15 @@ class RankTeaserCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.titleKm,
   });
 
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+
+  /// [title] in Khmer, shown above it. The [subtitle] stays one English line.
+  final String? titleKm;
 
   @override
   Widget build(BuildContext context) {
@@ -197,18 +160,28 @@ class RankTeaserCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: khmerText(15.5, weight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 2),
+                    if (titleKm != null)
+                      BilingualText(
+                        khmer: titleKm!,
+                        english: title,
+                        khmerSize: 14.5,
+                        englishSize: 12.5,
+                        englishColor: AppTheme.ink,
+                        englishWeight: FontWeight.w700,
+                      )
+                    else
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: khmerText(15.5, weight: FontWeight.w800),
+                      ),
+                    const SizedBox(height: 4),
                     Text(
                       subtitle,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: khmerText(13, color: AppTheme.textSecondary),
+                      style: khmerText(12.5, color: AppTheme.textSecondary),
                     ),
                   ],
                 ),
@@ -248,7 +221,7 @@ class LevelsPlaceholderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 150,
+      constraints: const BoxConstraints(minHeight: 150),
       padding: const EdgeInsets.all(20),
       decoration: floatingCard(radius: 26),
       alignment: Alignment.center,
@@ -257,26 +230,35 @@ class LevelsPlaceholderCard extends StatelessWidget {
           : Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  'Could not load the levels',
-                  style: khmerText(16, weight: FontWeight.w800),
+                const BilingualText(
+                  khmer: HomeText.couldNotLoadLevels,
+                  english: 'Could not load the levels',
+                  khmerSize: 16,
+                  englishSize: 13,
+                  alignment: CrossAxisAlignment.center,
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  'Check your connection and try again.',
-                  textAlign: TextAlign.center,
-                  style: khmerText(13, color: AppTheme.textSecondary),
+                const BilingualText(
+                  khmer: HomeText.checkConnection,
+                  english: 'Check your connection and try again.',
+                  khmerSize: 12.5,
+                  englishSize: 12,
+                  khmerWeight: FontWeight.w600,
+                  color: AppTheme.textSecondary,
+                  alignment: CrossAxisAlignment.center,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 TextButton(
                   onPressed: onRetry,
-                  child: Text(
-                    'Try again',
-                    style: khmerText(
-                      14,
-                      weight: FontWeight.w800,
-                      color: AppTheme.primary,
-                    ),
+                  child: const BilingualText(
+                    khmer: HomeText.tryAgain,
+                    english: 'Try again',
+                    khmerSize: 14,
+                    englishSize: 11.5,
+                    color: AppTheme.primary,
+                    alignment: CrossAxisAlignment.center,
+                    khmerMaxLines: 1,
+                    englishMaxLines: 1,
                   ),
                 ),
               ],

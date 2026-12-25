@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/bilingual_text.dart';
 import '../../../progress/domain/progress_models.dart';
 import '../../../progress/presentation/widgets/content_width.dart';
-import '../../../progress/presentation/widgets/gradient_header.dart';
 import '../../../progress/presentation/widgets/motion.dart';
 import '../../../progress/presentation/widgets/player_avatar.dart';
 import '../../../progress/presentation/widgets/progress_styles.dart';
 import '../../../progress/presentation/widgets/tier_badge.dart';
+import '../home_text.dart';
+import 'effects.dart';
+import 'hero_backdrop.dart';
+import 'word_tiles.dart';
 
 /// "Good morning", "Good afternoon" or "Good evening".
 String greetingFor(DateTime time) {
@@ -25,6 +29,7 @@ class HomeHero extends StatelessWidget {
     required this.signedIn,
     required this.xp,
     required this.greeting,
+    required this.greetingKm,
     required this.onSignIn,
     required this.onOpenProfile,
     required this.onOpenRanking,
@@ -36,6 +41,9 @@ class HomeHero extends StatelessWidget {
   final bool signedIn;
   final int xp;
   final String greeting;
+
+  /// [greeting] in Khmer, shown above it.
+  final String greetingKm;
 
   /// The player's leaderboard place, when they have one.
   final int? rank;
@@ -51,7 +59,7 @@ class HomeHero extends StatelessWidget {
     final top = MediaQuery.paddingOf(context).top;
     final place = rank;
 
-    return GradientHeader(
+    return HeroBackdrop(
       watermark: 'ក ខ គ',
       child: ContentWidth(
         child: Padding(
@@ -73,50 +81,118 @@ class HomeHero extends StatelessWidget {
                     const _GuestChip(),
                 ],
               ),
-              const SizedBox(height: 22),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.waving_hand_rounded,
-                    size: 18,
-                    color: Color(0xFFFFD66B),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      'សួស្តី · $greeting',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: khmerText(
-                        14,
-                        weight: FontWeight.w600,
-                        color: Colors.white.withValues(alpha: 0.85),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                signedIn ? name : 'Welcome, Guest',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: khmerText(
-                  28,
-                  weight: FontWeight.w800,
-                  color: Colors.white,
-                  height: 1.25,
-                ),
-              ),
               const SizedBox(height: 18),
-              if (signedIn)
-                _TierPanel(xp: xp)
-              else
-                _GuestPanel(onSignIn: onSignIn),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  // The matching tiles sit beside the greeting, so only show
+                  // them when there is room and the text is never covered.
+                  final showTiles = constraints.maxWidth >= 330;
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: _Greeting(
+                          name: name,
+                          signedIn: signedIn,
+                          greeting: greeting,
+                          greetingKm: greetingKm,
+                        ),
+                      ),
+                      if (showTiles) ...[
+                        const SizedBox(width: 12),
+                        const Padding(
+                          padding: EdgeInsets.only(top: 10),
+                          child: FadeSlideIn(
+                            delay: Duration(milliseconds: 200),
+                            child: WordMatchPair(khmer: 'ឆ្មា', english: 'Cat'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+              FadeSlideIn(
+                delay: const Duration(milliseconds: 160),
+                child: signedIn
+                    ? _TierPanel(xp: xp)
+                    : _GuestPanel(onSignIn: onSignIn),
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A short Khmer greeting, then "Welcome, …" with its Khmer above it.
+class _Greeting extends StatelessWidget {
+  const _Greeting({
+    required this.name,
+    required this.signedIn,
+    required this.greeting,
+    required this.greetingKm,
+  });
+
+  final String name;
+  final bool signedIn;
+  final String greeting;
+  final String greetingKm;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // One short Khmer line (the English is kept for screen readers), so
+        // the welcome below it stays the only bilingual pair up here.
+        FadeSlideIn(
+          child: Semantics(
+            label: greeting,
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.waving_hand_rounded,
+                  size: 18,
+                  color: Color(0xFFFFD66B),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: ExcludeSemantics(
+                    child: Text(
+                      greetingKm,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: khmerText(
+                        14,
+                        weight: FontWeight.w700,
+                        color: Colors.white.withValues(alpha: 0.92),
+                        height: 1.55,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        FadeSlideIn(
+          delay: const Duration(milliseconds: 90),
+          child: BilingualText(
+            khmer: signedIn
+                ? HomeText.welcomeBack(name)
+                : HomeText.guestWelcome,
+            english: signedIn ? 'Welcome back, $name' : 'Welcome, Guest',
+            khmerSize: 25,
+            englishSize: 17,
+            color: Colors.white,
+            englishWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -236,14 +312,20 @@ class _GuestChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(
-        'Guest',
-        style: khmerText(13, weight: FontWeight.w700, color: Colors.white),
+      child: const BilingualText(
+        khmer: HomeText.guest,
+        english: 'Guest',
+        khmerSize: 13,
+        englishSize: 10,
+        color: Colors.white,
+        alignment: CrossAxisAlignment.center,
+        khmerMaxLines: 1,
+        englishMaxLines: 1,
       ),
     );
   }
@@ -278,15 +360,14 @@ class _TierPanel extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        tier.tier.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: khmerText(
-                          18,
-                          weight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
+                      child: BilingualText(
+                        khmer: HomeText.tier(tier.tier.name),
+                        english: tier.tier.name,
+                        khmerSize: 17,
+                        englishSize: 13,
+                        color: Colors.white,
+                        khmerMaxLines: 1,
+                        englishMaxLines: 1,
                       ),
                     ),
                     CountUpText(
@@ -307,14 +388,17 @@ class _TierPanel extends StatelessWidget {
                   trackColor: Colors.white.withValues(alpha: 0.22),
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  next == null
+                BilingualText(
+                  khmer: next == null
+                      ? HomeText.topTier
+                      : HomeText.xpToNext(tier.xpToNext, next.name),
+                  english: next == null
                       ? 'Top tier reached'
                       : '${formatNumber(tier.xpToNext)} XP to ${next.name}',
-                  style: khmerText(
-                    12,
-                    color: Colors.white.withValues(alpha: 0.82),
-                  ),
+                  khmerSize: 12,
+                  englishSize: 11,
+                  khmerWeight: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.9),
                 ),
               ],
             ),
@@ -335,31 +419,45 @@ class _GuestPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Play as a guest, or sign in to save your progress, earn XP and climb the leaderboard.',
-          style: khmerText(
-            14,
-            color: Colors.white.withValues(alpha: 0.88),
-            height: 1.45,
-          ),
+        BilingualText(
+          khmer: HomeText.guestIntro,
+          english: 'Play as a guest, or sign in to save your progress.',
+          khmerSize: 13.5,
+          englishSize: 12.5,
+          khmerWeight: FontWeight.w600,
+          color: Colors.white.withValues(alpha: 0.92),
+          khmerMaxLines: 2,
+          englishMaxLines: 2,
         ),
         const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: onSignIn,
-          style: FilledButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: AppTheme.primary,
-            elevation: 0,
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-            shape: const StadiumBorder(),
-          ),
-          icon: const Icon(Icons.login_rounded, size: 20),
-          label: Text(
-            'Sign in',
-            style: khmerText(
-              15,
-              weight: FontWeight.w800,
-              color: AppTheme.primary,
+        Pressable(
+          child: PulseGlow(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(40),
+            blur: 22,
+            child: FilledButton.icon(
+              onPressed: onSignIn,
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: AppTheme.primary,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 22,
+                  vertical: 6,
+                ),
+                shape: const StadiumBorder(),
+              ),
+              icon: const Icon(Icons.login_rounded, size: 20),
+              label: const BilingualText(
+                khmer: HomeText.signIn,
+                english: 'Sign in',
+                khmerSize: 15,
+                englishSize: 11.5,
+                color: AppTheme.primary,
+                alignment: CrossAxisAlignment.center,
+                khmerMaxLines: 1,
+                englishMaxLines: 1,
+              ),
             ),
           ),
         ),

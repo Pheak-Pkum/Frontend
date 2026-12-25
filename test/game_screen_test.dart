@@ -230,7 +230,7 @@ void main() {
       expect(find.text('ជំនួយ'), findsOneWidget);
       expect(find.text('ថែមជួរ'), findsOneWidget);
       expect(find.text('ត្រឡប់'), findsOneWidget);
-      expect(find.text('Level'), findsOneWidget); // the footer tab
+      expect(find.byTooltip('Level'), findsOneWidget); // the footer tab
       expect(tester.takeException(), isNull);
 
       // After a match it shows the word and its meaning.

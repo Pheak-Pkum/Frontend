@@ -33,6 +33,7 @@ Future<void> _pumpShell(
   tester.view.devicePixelRatio = 2;
   tester.view.padding = const FakeViewPadding(top: 64, bottom: 32);
   addTearDown(tester.view.reset);
+  reduceMotion(tester);
 
   final client = MockClient(serveSampleApi);
   final interceptor = MemoryInterceptor();
@@ -83,7 +84,7 @@ Future<void> _pumpShell(
     await tester.tap(
       find.descendant(
         of: find.byType(AppNavBar),
-        matching: find.text(_tabs[tab]),
+        matching: find.byTooltip(_tabs[tab]),
       ),
     );
     await tester.pumpAndSettle();

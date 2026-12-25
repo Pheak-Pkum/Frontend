@@ -2,6 +2,11 @@ import 'package:flutter/material.dart';
 
 import 'progress_styles.dart';
 
+/// True when the system asks for less motion (reduced motion / no animations).
+/// Decorative loops should stand still and entrances should appear at once.
+bool reducedMotion(BuildContext context) =>
+    MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+
 /// Fades and slides its child in once, after an optional [delay], so sections
 /// of a page arrive one after another. Plays a single time and then stops.
 class FadeSlideIn extends StatelessWidget {
@@ -22,6 +27,7 @@ class FadeSlideIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (reducedMotion(context)) return child;
     final total = delay + _length;
     final start = delay.inMicroseconds / total.inMicroseconds;
 

@@ -21,7 +21,10 @@ int _selectedTab(WidgetTester tester) =>
 /// Taps a tab by its label on the bottom bar.
 Future<void> _tapTab(WidgetTester tester, String label) async {
   await tester.tap(
-    find.descendant(of: find.byType(AppNavBar), matching: find.text(label)),
+    find.descendant(
+      of: find.byType(AppNavBar),
+      matching: find.byTooltip(label),
+    ),
   );
   await tester.pumpAndSettle();
 }
@@ -45,7 +48,7 @@ void main() {
     );
 
     for (final label in ['Home', 'Level', 'Profile']) {
-      expect(find.text(label), findsOneWidget);
+      expect(find.byTooltip(label), findsOneWidget);
     }
     expect(_selectedTab(tester), 0);
 
@@ -61,6 +64,7 @@ void main() {
     tester.view.physicalSize = const Size(1170, 2532);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
+    reduceMotion(tester);
 
     final client = MockClient(serveSampleApi);
     final interceptor = MemoryInterceptor();

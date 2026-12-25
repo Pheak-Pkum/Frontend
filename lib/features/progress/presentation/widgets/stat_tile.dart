@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/bilingual_text.dart';
 import 'motion.dart';
 import 'progress_styles.dart';
 
@@ -13,6 +14,7 @@ class StatTile extends StatelessWidget {
     required this.color,
     required this.value,
     required this.label,
+    this.khmerLabel,
     this.suffix = '',
   });
 
@@ -20,6 +22,9 @@ class StatTile extends StatelessWidget {
   final Color color;
   final int value;
   final String label;
+
+  /// [label] in Khmer, shown above it. Left out on screens without Khmer.
+  final String? khmerLabel;
 
   /// Shown after the number, such as " / 18".
   final String suffix;
@@ -50,12 +55,25 @@ class StatTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: khmerText(12, color: AppTheme.textSecondary),
-          ),
+          if (khmerLabel != null)
+            BilingualText(
+              khmer: khmerLabel!,
+              english: label,
+              khmerSize: 12,
+              englishSize: 11,
+              khmerWeight: FontWeight.w700,
+              color: AppTheme.textSecondary,
+              alignment: CrossAxisAlignment.center,
+              khmerMaxLines: 1,
+              englishMaxLines: 1,
+            )
+          else
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: khmerText(12, color: AppTheme.textSecondary),
+            ),
         ],
       ),
     );

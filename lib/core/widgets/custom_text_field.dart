@@ -16,7 +16,10 @@ class CustomTextField extends StatelessWidget {
     this.onChanged,
     this.textInputAction,
     this.maxLines = 1,
+    this.dense = false,
   });
+
+  /// Smaller label, gap and padding, for long forms.
 
   final String label;
   final String? hint;
@@ -29,6 +32,7 @@ class CustomTextField extends StatelessWidget {
   final void Function(String)? onChanged;
   final TextInputAction? textInputAction;
   final int maxLines;
+  final bool dense;
 
   @override
   Widget build(BuildContext context) {
@@ -37,64 +41,81 @@ class CustomTextField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
+          style: TextStyle(
+            fontSize: dense ? 13 : 14,
+            fontWeight: FontWeight.w700,
             color: AppTheme.ink,
             fontFamily: 'Noto Sans Khmer',
           ),
         ),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: controller,
-          obscureText: obscureText,
-          keyboardType: keyboardType,
-          textInputAction: textInputAction,
-          maxLines: maxLines,
-          validator: validator,
-          onChanged: onChanged,
-          style: const TextStyle(
-            fontSize: 14,
-            fontFamily: 'Noto Sans Khmer',
-            color: AppTheme.ink,
+        SizedBox(height: dense ? 4 : 8),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: const [
+              BoxShadow(color: Color(0xFFA9D3F0), offset: Offset(0, 3)),
+            ],
           ),
-          decoration: InputDecoration(
-            hintText: hint,
-            prefixIcon: prefixIcon != null ? Icon(prefixIcon, size: 20) : null,
-            suffixIcon: suffixIcon,
-            filled: true,
-            fillColor: AppTheme.surface,
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 16,
-            ),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppTheme.secondaryLight),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppTheme.secondaryLight),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppTheme.primary, width: 2),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: AppTheme.accentOrange),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(
-                color: AppTheme.accentOrange,
-                width: 2,
-              ),
-            ),
-            hintStyle: const TextStyle(
+          child: TextFormField(
+            controller: controller,
+            obscureText: obscureText,
+            keyboardType: keyboardType,
+            textInputAction: textInputAction,
+            maxLines: maxLines,
+            validator: validator,
+            onChanged: onChanged,
+            style: const TextStyle(
               fontSize: 14,
-              color: AppTheme.textSecondary,
               fontFamily: 'Noto Sans Khmer',
+              color: AppTheme.ink,
+            ),
+            decoration: InputDecoration(
+              hintText: hint,
+              prefixIcon: prefixIcon != null
+                  ? Icon(prefixIcon, size: 20)
+                  : null,
+              suffixIcon: suffixIcon,
+              filled: true,
+              isDense: dense,
+              fillColor: AppTheme.surface,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: dense ? 12 : 16,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(
+                  color: AppTheme.secondaryLight,
+                  width: 2,
+                ),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(
+                  color: AppTheme.secondaryLight,
+                  width: 2,
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppTheme.primary, width: 2),
+              ),
+              errorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: AppTheme.accentOrange),
+              ),
+              focusedErrorBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(
+                  color: AppTheme.accentOrange,
+                  width: 2,
+                ),
+              ),
+              hintStyle: const TextStyle(
+                fontSize: 14,
+                color: AppTheme.textSecondary,
+                fontFamily: 'Noto Sans Khmer',
+              ),
             ),
           ),
         ),

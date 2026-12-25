@@ -67,7 +67,7 @@ class MatchingWordsApp extends StatelessWidget {
           RouteNames.leaderboard: (context) => const LeaderboardScreen(),
         },
         onGenerateRoute: (settings) {
-          // The three tab pages switch instantly, like changing tabs.
+          // The three tab pages fade quickly into each other.
           final Widget? tab = switch (settings.name) {
             RouteNames.home => const HomePage(),
             RouteNames.levels => LevelsScreen(levelLoader: levelLoader),
@@ -77,9 +77,22 @@ class MatchingWordsApp extends StatelessWidget {
           if (tab != null) {
             return PageRouteBuilder<void>(
               settings: settings,
-              transitionDuration: Duration.zero,
-              reverseTransitionDuration: Duration.zero,
+              transitionDuration: const Duration(milliseconds: 220),
+              reverseTransitionDuration: const Duration(milliseconds: 220),
               pageBuilder: (_, _, _) => tab,
+              // A short fade, skipped when the system asks for less motion.
+              transitionsBuilder: (context, animation, _, child) {
+                if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+                  return child;
+                }
+                return FadeTransition(
+                  opacity: CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOut,
+                  ),
+                  child: child,
+                );
+              },
             );
           }
           return MaterialPageRoute(builder: (context) => const SplashScreen());

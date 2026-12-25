@@ -8,22 +8,21 @@ import 'package:provider/provider.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/game_provider.dart';
 import '../../../providers/progress_provider.dart';
-import '../../../services/game_service.dart';
-import '../../levels/domain/game_level.dart';
 import '../../progress/presentation/level_launcher.dart';
 import '../../progress/presentation/widgets/content_width.dart';
 import '../../progress/presentation/widgets/leaderboard_widgets.dart';
 import '../../progress/presentation/widgets/motion.dart';
 import '../../progress/presentation/widgets/progress_styles.dart';
+import '../../../core/widgets/bilingual_text.dart';
+import '../domain/home_ad.dart';
 import '../domain/home_level.dart';
+import 'home_text.dart';
+import 'widgets/ad_carousel.dart';
 import 'widgets/home_cards.dart';
 import 'widgets/home_hero.dart';
 import 'widgets/home_stats_row.dart';
 import 'widgets/level_journey.dart';
 import 'widgets/next_level_card.dart';
-
-/// Loads the Khmer dictionary for the word of the day.
-typedef WordsLoader = Future<List<WordEntry>> Function();
 
 /// The Home tab: greeting and tier, quick stats, the level to play next, the
 /// whole level journey, a word of the day and the player's rank.
@@ -33,8 +32,9 @@ class HomeDashboard extends StatefulWidget {
     required this.onOpenLevels,
     required this.onOpenRanking,
     required this.onOpenProfile,
-    this.wordsLoader,
     this.clock,
+    this.adsLoader,
+    this.onAdTap,
   });
 
   /// Switch to the Levels, Ranking and Profile tabs.
@@ -42,8 +42,13 @@ class HomeDashboard extends StatefulWidget {
   final VoidCallback onOpenRanking;
   final VoidCallback onOpenProfile;
 
-  /// Defaults to the dictionary API.
-  final WordsLoader? wordsLoader;
+  /// Loads the promotions for the banner (an ads API or admin CMS). Without
+  /// one, the app's own promotions are shown.
+  final AdsLoader? adsLoader;
+
+  /// Called when an ad is tapped, after which nothing else happens. Without
+  /// it, an ad's in-app [HomeAd.action] is followed.
+  final ValueChanged<HomeAd>? onAdTap;
 
   /// "Now", for the greeting and the word of the day. Defaults to the clock.
   final DateTime Function()? clock;
@@ -56,14 +61,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
   /// How far the stats row reaches up into the header.
   static const double _overlap = 36;
 
-  WordEntry? _word;
+  /// Promotions from [HomeDashboard.adsLoader], once they arrive.
+  List<HomeAd>? _loadedAds;
 
   DateTime _now() => (widget.clock ?? DateTime.now)();
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadWord());
+    unawaited(_loadAds());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final signedIn = context.read<AuthProvider>().isAuthenticated;
@@ -73,28 +79,31 @@ class _HomeDashboardState extends State<HomeDashboard> {
     });
   }
 
-  Future<void> _loadWord() async {
+  Future<void> _loadAds() async {
+    final loader = widget.adsLoader;
+    if (loader == null) return;
     try {
-      final words = await (widget.wordsLoader ?? _fetchWords)();
-      if (!mounted || words.isEmpty) return;
-      final now = _now();
-      final day = DateTime.utc(
-        now.year,
-        now.month,
-        now.day,
-      ).difference(DateTime.utc(now.year)).inDays;
-      setState(() => _word = words[day % words.length]);
+      final ads = await loader();
+      if (mounted) setState(() => _loadedAds = ads);
     } catch (_) {
-      // The word of the day is a bonus: without the dictionary it stays hidden.
+      // Ads are optional: without them the banner shows the app's own ones.
     }
   }
 
-  static Future<List<WordEntry>> _fetchWords() async {
-    final service = GameService();
-    try {
-      return await service.getWords();
-    } finally {
-      service.close();
+  void _openAd(HomeAd ad) {
+    final custom = widget.onAdTap;
+    if (custom != null) return custom(ad);
+    switch (ad.action) {
+      case HomeAdAction.signIn:
+        _signIn();
+      case HomeAdAction.openLevels:
+        widget.onOpenLevels();
+      case HomeAdAction.openRanking:
+        widget.onOpenRanking();
+      case HomeAdAction.openProfile:
+        widget.onOpenProfile();
+      case HomeAdAction.none:
+        break;
     }
   }
 
@@ -107,7 +116,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
       if (signedIn) game.loadStats(),
       if (signedIn) progress.loadProgress(),
       progress.loadLeaderboard(signedIn: signedIn),
-      if (_word == null) _loadWord(),
     ]);
   }
 
@@ -121,8 +129,13 @@ class _HomeDashboardState extends State<HomeDashboard> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text(
-              'Complete Level ${level.number - 1} first to unlock!',
+            content: BilingualText(
+              khmer: HomeText.unlockFirst(level.number - 1),
+              english: 'Complete Level ${level.number - 1} first to unlock!',
+              khmerSize: 14,
+              englishSize: 12.5,
+              color: Colors.white,
+              khmerMaxLines: 2,
             ),
             behavior: SnackBarBehavior.floating,
           ),
@@ -148,8 +161,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final next = HomeLevel.nextOf(levels);
     final allCleared =
         levels.isNotEmpty && levels.every((level) => level.isCompleted);
-    final word = _word;
-    final (rankTitle, rankSubtitle) = _rankText(signedIn, progress);
+    final rank = _rankText(signedIn, progress);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -165,6 +177,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 signedIn: signedIn,
                 xp: stats?.totalXP ?? 0,
                 greeting: greetingFor(_now()),
+                greetingKm: HomeText.greeting(_now()),
                 rank: signedIn ? progress.myRank?.rank : null,
                 bottomSpace: signedIn ? _overlap + 24 : 28,
                 onSignIn: _signIn,
@@ -197,6 +210,17 @@ class _HomeDashboardState extends State<HomeDashboard> {
                           ] else
                             const SizedBox(height: 22),
                           _Section(
+                            id: 'ads',
+                            delay: 40,
+                            child: AdCarousel(
+                              ads:
+                                  _loadedAds ??
+                                  HomeAd.house(signedIn: signedIn),
+                              onTap: _openAd,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          _Section(
                             id: 'next',
                             delay: 80,
                             child: next == null
@@ -220,7 +244,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
                         key: const ValueKey('journey-title'),
                         child: HomeSectionHeader(
                           title: 'Your journey',
+                          khmerTitle: HomeText.yourJourney,
+                          icon: Icons.route_rounded,
                           action: 'See all',
+                          khmerAction: HomeText.seeAll,
                           onAction: widget.onOpenLevels,
                         ),
                       ),
@@ -251,20 +278,13 @@ class _HomeDashboardState extends State<HomeDashboard> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (word != null) ...[
-                            _Section(
-                              id: 'word',
-                              delay: 240,
-                              child: WordOfTheDayCard(word: word),
-                            ),
-                            const SizedBox(height: 14),
-                          ],
                           _Section(
                             id: 'rank',
                             delay: 300,
                             child: RankTeaserCard(
-                              title: rankTitle,
-                              subtitle: rankSubtitle,
+                              title: rank.title,
+                              subtitle: rank.subtitle,
+                              titleKm: rank.titleKm,
                               onTap: widget.onOpenRanking,
                             ),
                           ),
@@ -288,20 +308,52 @@ class _HomeDashboardState extends State<HomeDashboard> {
     return 'UP NEXT';
   }
 
-  static (String, String) _rankText(bool signedIn, ProgressProvider progress) {
-    if (!signedIn) return ('Leaderboard', "See who's on top");
+  static _RankText _rankText(bool signedIn, ProgressProvider progress) {
+    if (!signedIn) {
+      return const _RankText(
+        title: 'Leaderboard',
+        subtitle: "See who's on top",
+        titleKm: HomeText.leaderboard,
+      );
+    }
     final rank = progress.myRank;
-    if (rank == null) return ('Leaderboard', 'See where you stand');
+    if (rank == null) {
+      return const _RankText(
+        title: 'Leaderboard',
+        subtitle: 'See where you stand',
+        titleKm: HomeText.leaderboard,
+      );
+    }
     final place = rank.rank;
     if (place == null) {
-      return ('Not ranked yet', 'Finish a level to join the leaderboard');
+      return const _RankText(
+        title: 'Not ranked yet',
+        subtitle: 'Finish a level to join the leaderboard',
+        titleKm: HomeText.notRankedYet,
+      );
     }
     final players = rank.totalPlayers;
-    return (
-      "You're #$place of $players ${players == 1 ? 'player' : 'players'}",
-      '${formatNumber(rank.score)} pts · ${rankNudge(rank, progress.leaderboard)}',
+    return _RankText(
+      title:
+          "You're #$place of $players ${players == 1 ? 'player' : 'players'}",
+      subtitle:
+          '${formatNumber(rank.score)} pts · ${rankNudge(rank, progress.leaderboard)}',
+      titleKm: HomeText.yourPlace(place, players),
     );
   }
+}
+
+/// The leaderboard card's text: a bilingual title and a short English line.
+class _RankText {
+  const _RankText({
+    required this.title,
+    required this.subtitle,
+    required this.titleKm,
+  });
+
+  final String title;
+  final String subtitle;
+  final String titleKm;
 }
 
 /// One block of the page. Keyed, so blocks that appear later (such as the
