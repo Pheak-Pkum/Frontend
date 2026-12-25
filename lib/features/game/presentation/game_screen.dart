@@ -10,6 +10,8 @@ import '../../../services/game_service.dart';
 import '../../home/presentation/widgets/app_nav_bar.dart';
 import '../../levels/domain/game_level.dart';
 import '../../progress/presentation/widgets/level_result_dialog.dart';
+import 'widgets/continue_dialog.dart';
+import 'widgets/game_popup.dart';
 
 typedef ResultSaver = Future<Map<String, dynamic>?> Function(GameResult result);
 
@@ -40,13 +42,13 @@ class _BoardTile {
 class _Snapshot {
   _Snapshot({
     required this.tiles,
-    required this.score,
+    required this.points,
     required this.pairsMatched,
     required this.addRowsRemaining,
   });
 
   final List<_BoardTile> tiles;
-  final int score;
+  final int points;
   final int pairsMatched;
   final int addRowsRemaining;
 }
@@ -103,6 +105,16 @@ class _GameScreenState extends State<GameScreen> {
   static const int _maxMistakes = 3;
   int _mistakes = 0;
 
+  /// Points a player pays to continue after losing: one word's worth.
+  static const int _continueCost = 100;
+
+  /// A continued game always has at least this long left.
+  static const int _continueSeconds = 20;
+  bool _hasContinued = false;
+
+  /// Seconds added by continuing, on top of the level's time limit.
+  int _extraSeconds = 0;
+
   late final GameService _api;
   late final bool _ownsApi;
 
@@ -118,14 +130,25 @@ class _GameScreenState extends State<GameScreen> {
   Map<String, WordEntry> _dictionary = {};
 
   int? _selectedIndex;
+
+  /// The hinted tiles, in the order to tap them.
   List<int> _hintIndices = [];
   final List<_Snapshot> _history = [];
   WordEntry? _target;
   int _addRowsRemaining = 1;
   int _hintsRemaining = 1;
-  int _score = 0;
+
+  /// Points from matches. Undo takes these back, but never what was paid to
+  /// continue, so the price is kept apart from them.
+  int _points = 0;
+
+  int get _score => max(0, _points - (_hasContinued ? _continueCost : 0));
   int _pairsMatched = 0;
   WordEntry? _lastMatchedWord;
+
+  /// The message popping up over the board, if any.
+  GamePopupData? _popup;
+  int _popupCount = 0;
 
   @override
   void initState() {
@@ -157,7 +180,7 @@ class _GameScreenState extends State<GameScreen> {
           _secondsRemaining = 0;
           _isGameOver = true;
         });
-        _showTimeUpDialog();
+        unawaited(_onLost());
       } else {
         setState(() {
           _secondsRemaining--;
@@ -201,10 +224,13 @@ class _GameScreenState extends State<GameScreen> {
         _hintsRemaining = 1;
         _selectedIndex = null;
         _hintIndices = [];
-        _score = 0;
+        _points = 0;
         _pairsMatched = 0;
         _mistakes = 0;
+        _hasContinued = false;
+        _extraSeconds = 0;
         _lastMatchedWord = null;
+        _popup = null;
         _isLoading = false;
         _refreshTarget();
       });
@@ -232,23 +258,20 @@ class _GameScreenState extends State<GameScreen> {
     return '$_dottedCircle${tile.char}';
   }
 
-  /// Checks both A+B and B+A against the 60-word Khmer dictionary
-  WordEntry? _findMatchedWord(int idxA, int idxB) {
-    final forward = _cleanKhmer(_tiles[idxA].char + _tiles[idxB].char);
-    if (_dictionary.containsKey(forward)) return _dictionary[forward];
-
-    final reverse = _cleanKhmer(_tiles[idxB].char + _tiles[idxA].char);
-    if (_dictionary.containsKey(reverse)) return _dictionary[reverse];
-
-    return null;
+  /// The text two tiles spell in the order they were tapped, so "ម" then "ក"
+  /// is "មក" but "ក" then "ម" is "កម". A vowel sign cannot start a word, so it
+  /// always goes after the other tile.
+  String _spell(int first, int second) {
+    final a = _tiles[first];
+    final b = _tiles[second];
+    return a.isDependent && !b.isDependent
+        ? _cleanKhmer(b.char + a.char)
+        : _cleanKhmer(a.char + b.char);
   }
 
-  /// True if two tiles form a valid Khmer word OR are identical tiles
-  bool _canPair(int idxA, int idxB) {
-    if (_findMatchedWord(idxA, idxB) != null) return true;
-    return _cleanKhmer(_tiles[idxA].char) == _cleanKhmer(_tiles[idxB].char) &&
-        _tiles[idxA].isDependent == _tiles[idxB].isDependent;
-  }
+  /// The level word spelled by tapping [first] and then [second], if any.
+  WordEntry? _findMatchedWord(int first, int second) =>
+      _dictionary[_spell(first, second)];
 
   void _onTileTap(int index) {
     if (_isGameOver || _tiles[index].cleared) return;
@@ -279,29 +302,22 @@ class _GameScreenState extends State<GameScreen> {
 
       final cleanA = _cleanKhmer(_tiles[idxA].char);
       final cleanB = _cleanKhmer(_tiles[idxB].char);
-      final forward = '$cleanA$cleanB';
 
       logTileA = cleanA;
       logTileB = cleanB;
 
       final matchedWord = _findMatchedWord(idxA, idxB);
 
-      if (_canPair(idxA, idxB)) {
+      if (matchedWord != null) {
         _remember();
         _tiles[idxA].cleared = true;
         _tiles[idxB].cleared = true;
         _pairsMatched++;
 
-        if (matchedWord != null) {
-          _lastMatchedWord = matchedWord;
-          _score += 100;
-          logWord = matchedWord.word;
-          logResult = 'correct_category';
-        } else {
-          _score += 50;
-          logWord = forward;
-          logResult = 'correct_category';
-        }
+        _lastMatchedWord = matchedWord;
+        _points += 100;
+        logWord = matchedWord.word;
+        logResult = 'correct_category';
 
         _collapseFullRows();
         _refreshTarget();
@@ -338,57 +354,39 @@ class _GameScreenState extends State<GameScreen> {
         _selectedIndex == null &&
         !_isGameOver &&
         logResult == 'correct_category') {
-      _showMatchedWord(word);
+      _showPopup(GamePopupData.match(word, points: 100));
     }
   }
 
   Future<void> _resolveNonTargetPair(int idxA, int idxB) async {
     final cleanA = _cleanKhmer(_tiles[idxA].char);
     final cleanB = _cleanKhmer(_tiles[idxB].char);
-    final forward = '$cleanA$cleanB';
-    final reverse = '$cleanB$cleanA';
+    final labelA = _formatTileLabel(_tiles[idxA]);
+    final labelB = _formatTileLabel(_tiles[idxB]);
+    final spelled = _spell(idxA, idxB);
 
-    final forwardExists = await _api.checkKhmerWord(forward);
-    final reverseExists = forwardExists
-        ? false
-        : await _api.checkKhmerWord(reverse);
+    final exists = await _api.checkKhmerWord(spelled);
 
     if (!mounted || _isGameOver) return;
 
-    if (forwardExists || reverseExists) {
-      final validWord = forwardExists ? forward : reverse;
+    if (exists) {
       unawaited(
         _api.logMatchAttempt(
           levelId: _level.id,
           tileA: cleanA,
           tileB: cleanB,
-          combinedWord: validWord,
+          combinedWord: spelled,
           resultType: 'wrong_category',
         ),
       );
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 2),
-            content: Text(
-              '"$validWord" is a valid Khmer word, but not in this level (0 pts).',
-              style: AppTheme.kText(
-                size: 14,
-                weight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        );
+      _showPopup(GamePopupData.notInLevel(spelled));
     } else {
       unawaited(
         _api.logMatchAttempt(
           levelId: _level.id,
           tileA: cleanA,
           tileB: cleanB,
-          combinedWord: forward,
+          combinedWord: spelled,
           resultType: 'invalid',
         ),
       );
@@ -397,10 +395,22 @@ class _GameScreenState extends State<GameScreen> {
         if (_mistakes >= _maxMistakes) {
           _timer?.cancel();
           _isGameOver = true;
-          final saved = _saveResult(completed: false, score: _score);
-          unawaited(_showResult(completed: false, timeBonus: 0, saved: saved));
+          unawaited(_onLost());
         }
       });
+      // On the last life the result dialog takes over instead.
+      if (!_isGameOver) {
+        _showPopup(
+          GamePopupData.wrong(
+            WrongPair(
+              first: labelA,
+              second: labelB,
+              livesLeft: _maxMistakes - _mistakes,
+              maxLives: _maxMistakes,
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -411,7 +421,7 @@ class _GameScreenState extends State<GameScreen> {
     _history.add(
       _Snapshot(
         tiles: [for (final t in _tiles) t.copy()],
-        score: _score,
+        points: _points,
         pairsMatched: _pairsMatched,
         addRowsRemaining: _addRowsRemaining,
       ),
@@ -423,8 +433,9 @@ class _GameScreenState extends State<GameScreen> {
     if (_isGameOver || _history.isEmpty) return;
     final snapshot = _history.removeLast();
     setState(() {
+      _popup = null;
       _tiles = snapshot.tiles;
-      _score = snapshot.score;
+      _points = snapshot.points;
       _pairsMatched = snapshot.pairsMatched;
       _addRowsRemaining = snapshot.addRowsRemaining;
       _selectedIndex = null;
@@ -441,7 +452,7 @@ class _GameScreenState extends State<GameScreen> {
       if (_tiles[i].cleared) continue;
       for (var j = i + 1; j < _tiles.length; j++) {
         if (_tiles[j].cleared) continue;
-        final word = _findMatchedWord(i, j);
+        final word = _findMatchedWord(i, j) ?? _findMatchedWord(j, i);
         if (word == null) continue;
         if (word.id == _target?.id) return;
         first ??= word;
@@ -450,23 +461,22 @@ class _GameScreenState extends State<GameScreen> {
     _target = first;
   }
 
-  void _showMatchedWord(WordEntry word) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-          content: Text(
-            '${word.word} (${word.romanization}) — ${word.meaningEn}',
-            style: AppTheme.kText(
-              size: 14,
-              weight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-        ),
-      );
+  /// Pops a message up over the board, replacing the one on screen.
+  void _showPopup(GamePopupData popup) {
+    setState(() {
+      _popup = popup;
+      _popupCount++;
+    });
+  }
+
+  /// Removes the popup. After a match that leaves tiles but no word to make,
+  /// it tells the player, who would otherwise be stuck without knowing.
+  void _onPopupDone() {
+    final wasMatch = _popup?.points != null;
+    setState(() => _popup = null);
+    if (wasMatch && _target == null && !_isGameOver) {
+      _showPopup(const GamePopupData.noMatches());
+    }
   }
 
   void _collapseFullRows() {
@@ -503,42 +513,26 @@ class _GameScreenState extends State<GameScreen> {
   void _showHint() {
     if (_isGameOver || _hintsRemaining <= 0) return;
 
-    // 1. Prioritize any valid Khmer dictionary word anywhere on the board
+    // Any level word that can still be made from the tiles on the board
     for (int i = 0; i < _tiles.length; i++) {
       if (_tiles[i].cleared) continue;
       for (int j = i + 1; j < _tiles.length; j++) {
         if (_tiles[j].cleared) continue;
-        if (_findMatchedWord(i, j) != null) {
+        for (final order in [
+          [i, j],
+          [j, i],
+        ]) {
+          if (_findMatchedWord(order[0], order[1]) == null) continue;
           setState(() {
             _hintsRemaining--;
-            _hintIndices = [i, j];
+            _hintIndices = order;
           });
           return;
         }
       }
     }
 
-    // 2. Fallback to identical tile pairs if no dictionary word remains
-    for (int i = 0; i < _tiles.length; i++) {
-      if (_tiles[i].cleared) continue;
-      for (int j = i + 1; j < _tiles.length; j++) {
-        if (_tiles[j].cleared) continue;
-        if (_canPair(i, j)) {
-          setState(() {
-            _hintsRemaining--;
-            _hintIndices = [i, j];
-          });
-          return;
-        }
-      }
-    }
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('No matches left — tap Add Rows!'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+    _showPopup(const GamePopupData.noMatches());
   }
 
   /// Reports the finished game to the backend. Null when no saver was provided.
@@ -553,10 +547,11 @@ class _GameScreenState extends State<GameScreen> {
       GameResult(
         levelId: _level.id,
         score: score,
-        timeSpentSeconds: (_level.timeLimitSeconds - _secondsRemaining).clamp(
-          0,
-          _level.timeLimitSeconds,
-        ),
+        timeSpentSeconds:
+            (_level.timeLimitSeconds + _extraSeconds - _secondsRemaining).clamp(
+              0,
+              _level.timeLimitSeconds,
+            ),
         wordsMatched: _pairsMatched,
         totalWords: _level.pieceCount ~/ 2,
         isCompleted: completed,
@@ -568,6 +563,7 @@ class _GameScreenState extends State<GameScreen> {
 
   int _calculateStars({required bool completed}) {
     if (!completed) return 0;
+    if (_hasContinued) return 1;
     final usedHint = _hintsRemaining < 1;
     final usedAddRow = _addRowsRemaining < _level.maxAddRows;
 
@@ -616,7 +612,34 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
-  void _showTimeUpDialog() {
+  /// Out of lives or time. May offer to continue first; the result is saved
+  /// only once the game is really over, so a game is never saved twice.
+  Future<void> _onLost() async {
+    if (!_hasContinued && _score >= _continueCost) {
+      final outOfLives = _mistakes >= _maxMistakes;
+      final seconds = max(_secondsRemaining, _continueSeconds);
+      final extraSeconds = seconds - _secondsRemaining;
+      final goOn = await showContinueDialog(
+        context,
+        outOfLives: outOfLives,
+        extraSeconds: extraSeconds,
+        cost: _continueCost,
+        score: _score,
+      );
+      if (!mounted) return;
+      if (goOn) {
+        setState(() {
+          _hasContinued = true;
+          _extraSeconds = extraSeconds;
+          if (outOfLives) _mistakes = _maxMistakes - 1;
+          _selectedIndex = null;
+          _popup = null;
+          _startTimer(seconds);
+        });
+        return;
+      }
+    }
+
     final saved = _saveResult(completed: false, score: _score);
     unawaited(_showResult(completed: false, timeBonus: 0, saved: saved));
   }
@@ -681,22 +704,7 @@ class _GameScreenState extends State<GameScreen> {
   void _speakTarget() {
     final word = _lastMatchedWord;
     if (word == null) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-          content: Text(
-            '${word.word} (${word.romanization}) — ${word.meaningEn}',
-            style: AppTheme.kText(
-              size: 14,
-              weight: FontWeight.w600,
-              color: Colors.white,
-            ),
-          ),
-        ),
-      );
+    _showPopup(GamePopupData.lastWord(word));
   }
 
   @override
@@ -746,7 +754,7 @@ class _GameScreenState extends State<GameScreen> {
               children: [
                 _topBar(),
                 _targetCard(),
-                Expanded(child: _board()),
+                Expanded(child: _boardWithPopup()),
                 _timeBar(),
                 _actions(),
               ],
@@ -999,6 +1007,32 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
+  /// The board, with game messages popping up in the middle of it.
+  Widget _boardWithPopup() {
+    final popup = _popup;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(child: _board()),
+        if (popup != null)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: GamePopup(
+                    key: ValueKey(_popupCount),
+                    data: popup,
+                    onDone: _onPopupDone,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _board() {
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -1015,7 +1049,9 @@ class _GameScreenState extends State<GameScreen> {
           style: _tilePalette[tile.style],
           cleared: tile.cleared,
           selected: _selectedIndex == index,
-          hinted: _hintIndices.contains(index),
+          hintNumber: _hintIndices.contains(index)
+              ? _hintIndices.indexOf(index) + 1
+              : null,
           onTap: () => _onTileTap(index),
         );
       },
@@ -1174,7 +1210,7 @@ class _TileView extends StatelessWidget {
     required this.style,
     required this.cleared,
     required this.selected,
-    required this.hinted,
+    required this.hintNumber,
     required this.onTap,
   });
 
@@ -1182,7 +1218,9 @@ class _TileView extends StatelessWidget {
   final _TileStyle style;
   final bool cleared;
   final bool selected;
-  final bool hinted;
+
+  /// 1 or 2 when a hint says to tap this tile first or second.
+  final int? hintNumber;
   final VoidCallback onTap;
 
   @override
@@ -1199,7 +1237,7 @@ class _TileView extends StatelessWidget {
 
     final outline = selected
         ? AppTheme.primary
-        : hinted
+        : hintNumber != null
         ? AppTheme.success
         : null;
     return GestureDetector(
@@ -1247,6 +1285,28 @@ class _TileView extends StatelessWidget {
                   ),
                 ),
               ),
+              if (hintNumber != null)
+                Positioned(
+                  top: 2,
+                  right: 2,
+                  child: Container(
+                    width: 20,
+                    height: 20,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: AppTheme.success,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '$hintNumber',
+                      style: AppTheme.kText(
+                        size: 12,
+                        weight: FontWeight.w800,
+                        color: Colors.white,
+                      ).copyWith(height: 1),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
