@@ -10,7 +10,6 @@ import '../../../providers/game_provider.dart';
 import '../../../providers/progress_provider.dart';
 import '../../progress/presentation/level_launcher.dart';
 import '../../progress/presentation/widgets/content_width.dart';
-import '../../progress/presentation/widgets/leaderboard_widgets.dart';
 import '../../progress/presentation/widgets/motion.dart';
 import '../../progress/presentation/widgets/progress_styles.dart';
 import '../../../core/widgets/bilingual_text.dart';
@@ -312,7 +311,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     if (!signedIn) {
       return const _RankText(
         title: 'Leaderboard',
-        subtitle: "See who's on top",
+        subtitle: HomeText.seeTop,
         titleKm: HomeText.leaderboard,
       );
     }
@@ -320,7 +319,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     if (rank == null) {
       return const _RankText(
         title: 'Leaderboard',
-        subtitle: 'See where you stand',
+        subtitle: HomeText.seeStanding,
         titleKm: HomeText.leaderboard,
       );
     }
@@ -328,7 +327,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     if (place == null) {
       return const _RankText(
         title: 'Not ranked yet',
-        subtitle: 'Finish a level to join the leaderboard',
+        subtitle: HomeText.finishLevel,
         titleKm: HomeText.notRankedYet,
       );
     }
@@ -336,8 +335,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     return _RankText(
       title:
           "You're #$place of $players ${players == 1 ? 'player' : 'players'}",
-      subtitle:
-          '${formatNumber(rank.score)} pts · ${rankNudge(rank, progress.leaderboard)}',
+      subtitle: HomeText.points(formatNumber(rank.score)),
       titleKm: HomeText.yourPlace(place, players),
     );
   }

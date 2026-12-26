@@ -58,6 +58,7 @@ class HomeSectionHeader extends StatelessWidget {
             child: khmerTitle == null
                 ? Text(title, style: khmerText(18, weight: FontWeight.w800))
                 : BilingualText(
+                    showEnglish: false,
                     khmer: khmerTitle!,
                     english: title,
                     khmerSize: 18,
@@ -84,6 +85,7 @@ class HomeSectionHeader extends StatelessWidget {
                     )
                   else
                     BilingualText(
+                      showEnglish: false,
                       khmer: khmerAction!,
                       english: label,
                       khmerSize: 13,
@@ -184,6 +186,7 @@ class RankTeaserCard extends StatelessWidget {
                   children: [
                     if (titleKm != null)
                       BilingualText(
+                        showEnglish: false,
                         khmer: titleKm!,
                         english: title,
                         khmerSize: 14.5,

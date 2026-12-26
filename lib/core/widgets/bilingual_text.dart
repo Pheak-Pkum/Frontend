@@ -22,6 +22,7 @@ class BilingualText extends StatelessWidget {
     this.khmerMaxLines = 2,
     this.englishMaxLines = 2,
     this.gap = 0,
+    this.showEnglish = true,
   });
 
   final String khmer;
@@ -45,6 +46,10 @@ class BilingualText extends StatelessWidget {
   /// Extra space between the two lines.
   final double gap;
 
+  /// When false, only the Khmer shows; the English stays as the accessible
+  /// label for screen readers.
+  final bool showEnglish;
+
   TextAlign get _textAlign => switch (alignment) {
     CrossAxisAlignment.center => TextAlign.center,
     CrossAxisAlignment.end => TextAlign.end,
@@ -53,6 +58,24 @@ class BilingualText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!showEnglish) {
+      return Semantics(
+        label: english,
+        child: ExcludeSemantics(
+          child: Text(
+            khmer,
+            maxLines: khmerMaxLines,
+            overflow: TextOverflow.ellipsis,
+            textAlign: _textAlign,
+            style: AppTheme.kText(
+              size: khmerSize,
+              weight: khmerWeight,
+              color: color,
+            ).copyWith(height: 1.55),
+          ),
+        ),
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: alignment,

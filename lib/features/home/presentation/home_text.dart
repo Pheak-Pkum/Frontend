@@ -21,18 +21,18 @@ abstract final class HomeText {
     'Beginner': 'អ្នកចាប់ផ្តើម',
     'Explorer': 'អ្នករុករក',
     'Learner': 'អ្នករៀន',
-    'Scholar': 'អ្នកប្រាជ្ញ',
+    'Scholar': 'អ្នកចេះដឹង',
     'Expert': 'អ្នកជំនាញ',
-    'Master': 'ម្ចាស់ជំនាញ',
+    'Master': 'អ្នកជំនាញកំពូល',
   };
 
   static String tier(String english) => _tiers[english] ?? english;
-  static const String topTier = 'ឈានដល់កម្រិតកំពូលហើយ';
+  static const String topTier = 'អ្នកឈានដល់កម្រិតខ្ពស់បំផុតហើយ';
   static String xpToNext(int xp, String nextEnglish) =>
-      'ត្រូវការ $xp XP ទៀត ដើម្បីដល់ ${tier(nextEnglish)}';
+      'សល់ $xp XP ទៀត ដើម្បីក្លាយជា${tier(nextEnglish)}';
 
   // Stats.
-  static const String gamesPlayed = 'ហ្គេមបានលេង';
+  static const String gamesPlayed = 'ចំនួនលេង';
   static const String bestScoreLabel = 'ពិន្ទុខ្ពស់បំផុត';
   static const String stars = 'ផ្កាយ';
 
@@ -62,7 +62,7 @@ abstract final class HomeText {
       };
 
   // Sections.
-  static const String yourJourney = 'ដំណើរការសិក្សារបស់អ្នក';
+  static const String yourJourney = 'ដំណើរសិក្សារបស់អ្នក';
   static const String seeAll = 'មើលទាំងអស់';
 
   // Level categories (the English name from the API -> Khmer).
@@ -82,9 +82,13 @@ abstract final class HomeText {
 
   // Rank.
   static const String leaderboard = 'តារាងចំណាត់ថ្នាក់';
+  static const String seeTop = 'មើលអ្នកនាំមុខគេ';
+  static const String seeStanding = 'មើលចំណាត់ថ្នាក់របស់អ្នក';
+  static const String finishLevel = 'លេងចប់មួយកម្រិត ដើម្បីឡើងតារាង';
+  static String points(String score) => '$score ពិន្ទុ';
   static const String notRankedYet = 'មិនទាន់មានចំណាត់ថ្នាក់';
   static String yourPlace(int place, int players) =>
-      'លេខ #$place ក្នុងចំណោម $players នាក់';
+      'អ្នកនៅលេខ $place ក្នុងចំណោម $players នាក់';
 
   // Placeholders and prompts.
   static const String couldNotLoadLevels = 'មិនអាចផ្ទុកកម្រិតបានទេ';

@@ -184,6 +184,7 @@ class _Greeting extends StatelessWidget {
         FadeSlideIn(
           delay: const Duration(milliseconds: 90),
           child: BilingualText(
+            showEnglish: !signedIn,
             khmer: signedIn
                 ? HomeText.welcomeBack(name)
                 : HomeText.guestWelcome,
@@ -379,6 +380,7 @@ class _TierPanel extends StatelessWidget {
                   children: [
                     Expanded(
                       child: BilingualText(
+                        showEnglish: false,
                         khmer: HomeText.tier(tier.tier.name),
                         english: tier.tier.name,
                         khmerSize: 17,
@@ -408,6 +410,7 @@ class _TierPanel extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 BilingualText(
+                  showEnglish: false,
                   khmer: next == null
                       ? HomeText.topTier
                       : HomeText.xpToNext(tier.xpToNext, next.name),

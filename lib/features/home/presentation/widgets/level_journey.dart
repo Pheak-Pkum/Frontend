@@ -323,6 +323,7 @@ class _DifficultyTag extends StatelessWidget {
         const SizedBox(width: 5),
         Flexible(
           child: BilingualText(
+            showEnglish: false,
             khmer: khmer,
             english: english,
             khmerSize: 11,
@@ -357,6 +358,7 @@ class _Footer extends StatelessWidget {
           const SizedBox(width: 5),
           const Flexible(
             child: BilingualText(
+              showEnglish: false,
               khmer: HomeText.locked,
               english: 'Locked',
               khmerSize: 12,
@@ -402,6 +404,7 @@ class _Footer extends StatelessWidget {
           Icon(Icons.play_arrow_rounded, size: 18, color: foreground),
           const SizedBox(width: 3),
           BilingualText(
+            showEnglish: false,
             khmer: HomeText.play,
             english: 'Play',
             khmerSize: 12,

@@ -119,20 +119,20 @@ void main() {
     await _pumpAds(tester, [_first]);
     await tester.pump(const Duration(seconds: 20));
 
-    expect(find.text('First promo'), findsOneWidget);
+    expect(find.text('ការផ្សាយទីមួយ'), findsOneWidget);
     expect(find.byTooltip('Next'), findsNothing);
   });
 
   testWidgets('several ads slide on their own', (tester) async {
     await _pumpAds(tester, [_first, _second]);
-    expect(find.text('First promo'), findsOneWidget);
+    expect(find.text('ការផ្សាយទីមួយ'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 5));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
-    expect(find.text('Second promo'), findsOneWidget);
-    expect(find.text('First promo'), findsNothing);
+    expect(find.text('ការផ្សាយទីពីរ'), findsOneWidget);
+    expect(find.text('ការផ្សាយទីមួយ'), findsNothing);
   });
 
   testWidgets('sliding pauses while the player touches the banner', (
@@ -141,16 +141,16 @@ void main() {
     await _pumpAds(tester, [_first, _second]);
 
     final gesture = await tester.startGesture(
-      tester.getCenter(find.text('First promo')),
+      tester.getCenter(find.text('ការផ្សាយទីមួយ')),
     );
     await tester.pump(const Duration(seconds: 14));
-    expect(find.text('First promo'), findsOneWidget);
+    expect(find.text('ការផ្សាយទីមួយ'), findsOneWidget);
 
     await gesture.up();
     await tester.pump(const Duration(seconds: 12));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('Second promo'), findsOneWidget);
+    expect(find.text('ការផ្សាយទីពីរ'), findsOneWidget);
   });
 
   testWidgets('the arrows and dots move between ads', (tester) async {
@@ -159,12 +159,12 @@ void main() {
     await tester.tap(find.byTooltip('Next'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('Second promo'), findsOneWidget);
+    expect(find.text('ការផ្សាយទីពីរ'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Previous'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('First promo'), findsOneWidget);
+    expect(find.text('ការផ្សាយទីមួយ'), findsOneWidget);
   });
 
   testWidgets('it keeps moving on, from the last ad back to the first', (
@@ -175,19 +175,19 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('Second promo'), findsOneWidget);
+    expect(find.text('ការផ្សាយទីពីរ'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 5));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('First promo'), findsOneWidget);
+    expect(find.text('ការផ្សាយទីមួយ'), findsOneWidget);
   });
 
   testWidgets('hovering the mouse over it does not stop it', (tester) async {
     await _pumpAds(tester, [_first, _second]);
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(
-      location: tester.getCenter(find.text('First promo')),
+      location: tester.getCenter(find.text('ការផ្សាយទីមួយ')),
     );
     addTearDown(mouse.removePointer);
 
@@ -195,7 +195,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
-    expect(find.text('Second promo'), findsOneWidget);
+    expect(find.text('ការផ្សាយទីពីរ'), findsOneWidget);
   });
 
   testWidgets('reduced motion still changes ad, without the slide', (
@@ -206,20 +206,18 @@ void main() {
 
     await tester.pump(const Duration(seconds: 5));
 
-    expect(find.text('Second promo'), findsOneWidget);
-    expect(find.text('First promo'), findsNothing);
+    expect(find.text('ការផ្សាយទីពីរ'), findsOneWidget);
+    expect(find.text('ការផ្សាយទីមួយ'), findsNothing);
   });
 
-  testWidgets('an ad is labelled and shows Khmer above English', (
-    tester,
-  ) async {
+  testWidgets('an ad is labelled and shows Khmer only', (tester) async {
     await _pumpAds(tester, [_first]);
 
-    expect(find.text('Sponsored'), findsOneWidget);
     expect(find.text('ឧបត្ថម្ភ'), findsOneWidget);
-    final khmer = tester.getTopLeft(find.text('ការផ្សាយទីមួយ'));
-    final english = tester.getTopLeft(find.text('First promo'));
-    expect(khmer.dy, lessThan(english.dy));
+    expect(find.text('ការផ្សាយទីមួយ'), findsOneWidget);
+    // Khmer only: the English is kept for screen readers.
+    expect(find.text('First promo'), findsNothing);
+    expect(find.text('Sponsored'), findsNothing);
   });
 
   testWidgets('an ad without sponsor is labelled as a promotion', (
@@ -227,15 +225,15 @@ void main() {
   ) async {
     await _pumpAds(tester, [_second]);
 
-    expect(find.text('Promotion'), findsOneWidget);
-    expect(find.text('Sponsored'), findsNothing);
+    expect(find.text('ផ្សព្វផ្សាយ'), findsOneWidget);
+    expect(find.text('ឧបត្ថម្ភ'), findsNothing);
   });
 
   testWidgets('tapping the button reports the ad', (tester) async {
     HomeAd? tapped;
     await _pumpAds(tester, [_first], onTap: (ad) => tapped = ad);
 
-    await tester.tap(find.text('View'));
+    await tester.tap(find.text('មើល'));
     await tester.pump();
 
     expect(tapped?.id, 'a1');

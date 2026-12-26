@@ -411,6 +411,7 @@ class _Copy extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         BilingualText(
+          showEnglish: false,
           khmer: ad.titleKm,
           english: ad.titleEn,
           khmerSize: 15,
@@ -434,6 +435,7 @@ class _Copy extends StatelessWidget {
             ],
           ),
           child: BilingualText(
+            showEnglish: false,
             khmer: ad.ctaKm,
             english: ad.ctaEn,
             khmerSize: 12,
@@ -564,6 +566,7 @@ class _Label extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
       ),
       child: BilingualText(
+        showEnglish: false,
         khmer: sponsored ? HomeText.sponsored : HomeText.promotion,
         english: sponsored ? 'Sponsored' : 'Promotion',
         khmerSize: 9,

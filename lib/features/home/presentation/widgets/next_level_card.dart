@@ -349,6 +349,7 @@ class _Tag extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
       ),
       child: BilingualText(
+        showEnglish: false,
         khmer: khmer,
         english: english,
         khmerSize: 12,
@@ -388,6 +389,7 @@ class _InfoChip extends StatelessWidget {
           Icon(icon, size: 15, color: accent),
           const SizedBox(width: 6),
           BilingualText(
+            showEnglish: false,
             khmer: khmer,
             english: english,
             khmerSize: 12,

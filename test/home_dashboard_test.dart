@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:frontend/features/game/presentation/game_screen.dart';
 import 'package:frontend/features/home/presentation/home_dashboard.dart';
+import 'package:frontend/features/home/presentation/home_text.dart';
 import 'package:frontend/features/home/presentation/widgets/home_stats_row.dart';
 import 'package:frontend/features/progress/data/progress_service.dart';
 import 'package:frontend/features/progress/presentation/widgets/player_avatar.dart';
@@ -74,12 +75,13 @@ void main() {
       final auth = await signedInAuth(userId: 6, username: 'dara');
       await _pumpHome(tester, auth: auth);
 
-      expect(find.text('Welcome back, dara'), findsOneWidget);
+      expect(find.text('Welcome back, dara'), findsNothing); // Khmer only
       expect(find.text('សូមស្វាគមន៍ dara'), findsOneWidget);
       expect(find.text('អរុណសួស្តី'), findsOneWidget);
-      expect(find.text('Learner'), findsOneWidget);
+      expect(find.text(HomeText.tier('Learner')), findsOneWidget);
+      expect(find.text('Learner'), findsNothing);
       expect(find.text('450 XP'), findsOneWidget);
-      expect(find.text('150 XP to Scholar'), findsOneWidget);
+      expect(find.text(HomeText.xpToNext(150, 'Scholar')), findsOneWidget);
 
       Finder stat(String text) => find.descendant(
         of: find.byType(HomeStatsRow),
@@ -90,12 +92,15 @@ void main() {
       expect(stat('4 / 9'), findsOneWidget);
 
       // Level 1 is cleared, so Level 2 is up next.
-      expect(find.text('UP NEXT · LEVEL 2'), findsOneWidget);
-      expect(find.text('Your journey'), findsOneWidget);
+      expect(
+        find.text('${HomeText.tag('UP NEXT')} · ${HomeText.level} 2'),
+        findsOneWidget,
+      );
+      expect(find.text(HomeText.yourJourney), findsOneWidget);
 
       expect(find.text('#2'), findsOneWidget);
-      expect(find.text("You're #2 of 5 players"), findsOneWidget);
-      expect(find.text('2,050 pts · 351 pts to pass sokha'), findsOneWidget);
+      expect(find.text(HomeText.yourPlace(2, 5)), findsOneWidget);
+      expect(find.text(HomeText.points('2,050')), findsOneWidget);
 
       expect(find.text('WORD OF THE DAY'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -109,8 +114,11 @@ void main() {
 
     expect(find.text('Welcome, Guest'), findsOneWidget);
     expect(find.text('Games played'), findsNothing);
-    expect(find.text('START · LEVEL 1'), findsOneWidget);
-    expect(find.text("See who's on top"), findsOneWidget);
+    expect(
+      find.text('${HomeText.tag('START')} · ${HomeText.level} 1'),
+      findsOneWidget,
+    );
+    expect(find.text(HomeText.seeTop), findsOneWidget);
 
     // The hero button (the promo banner has a "Sign in" button too).
     await tester.tap(find.widgetWithText(FilledButton, 'ចូលគណនី').first);
@@ -139,7 +147,9 @@ void main() {
     final auth = await signedInAuth(userId: 6, username: 'dara');
     await _pumpHome(tester, auth: auth);
 
-    await tester.tap(find.text('UP NEXT · LEVEL 2'));
+    await tester.tap(
+      find.text('${HomeText.tag('UP NEXT')} · ${HomeText.level} 2'),
+    );
     await tester.pumpAndSettle();
 
     final screen = tester.widget<GameScreen>(find.byType(GameScreen));
@@ -155,11 +165,11 @@ void main() {
 
     await tester.tap(find.text('#2'));
     await tester.tap(find.byType(PlayerAvatar));
-    final seeAll = find.text('See all');
+    final seeAll = find.text(HomeText.seeAll);
     await tester.ensureVisible(seeAll);
     await tester.pumpAndSettle();
     await tester.tap(seeAll);
-    final rankCard = find.text("You're #2 of 5 players");
+    final rankCard = find.text(HomeText.yourPlace(2, 5));
     await tester.ensureVisible(rankCard);
     await tester.pumpAndSettle();
     await tester.tap(rankCard);

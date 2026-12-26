@@ -57,6 +57,7 @@ class StatTile extends StatelessWidget {
           const SizedBox(height: 2),
           if (khmerLabel != null)
             BilingualText(
+              showEnglish: false,
               khmer: khmerLabel!,
               english: label,
               khmerSize: 12,

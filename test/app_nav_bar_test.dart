@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:frontend/features/home/presentation/home_text.dart';
 import 'package:frontend/features/home/presentation/widgets/app_nav_bar.dart';
 import 'package:frontend/features/progress/data/progress_service.dart';
 import 'package:frontend/providers/auth_provider.dart';
@@ -117,7 +118,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_selectedTab(tester), 0);
-    expect(find.text('Your journey'), findsOneWidget);
+    expect(find.text(HomeText.yourJourney), findsOneWidget);
 
     await _tapTab(tester, 'Level');
     expect(_selectedTab(tester), 1);
@@ -130,7 +131,7 @@ void main() {
 
     await _tapTab(tester, 'Home');
     expect(_selectedTab(tester), 0);
-    expect(find.text('Your journey'), findsOneWidget);
+    expect(find.text(HomeText.yourJourney), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
