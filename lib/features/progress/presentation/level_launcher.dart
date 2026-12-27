@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/storage/guest_storage_service.dart';
 import '../../../models/game_models.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/game_provider.dart';
@@ -11,9 +12,9 @@ import '../../game/presentation/game_screen.dart';
 import '../../levels/domain/game_level.dart';
 
 /// Opens `levels[index]` in the game from anywhere in the app (for example the
-/// Play button on Home). Works like the Levels tab: signed-in players have the
-/// result saved and their progress and rank refreshed, guests play without
-/// saving, and "Next Level" goes straight on to the following level.
+/// Play button on Home). Signed-in players have the result saved to the backend
+/// and their progress and rank refreshed; guests have their progress saved
+/// locally via [GuestStorageService] so it can merge when they sign in later.
 Future<void> playLevel(
   BuildContext context,
   List<GameLevel> levels,
@@ -25,9 +26,25 @@ Future<void> playLevel(
   final auth = context.read<AuthProvider>();
   final game = context.read<GameProvider>();
   final progress = context.read<ProgressProvider>();
+  final guestStorage = GuestStorageService();
 
   Future<Map<String, dynamic>?> save(GameResult result) async {
-    if (!auth.isAuthenticated) return null;
+    if (!auth.isAuthenticated) {
+      await guestStorage.getOrCreateGuestId();
+      await guestStorage.saveGuestResult({
+        'level_id': result.levelId,
+        'score': result.score,
+        'time_spent_seconds': result.timeSpentSeconds,
+        'words_matched': result.wordsMatched,
+        'total_words': result.totalWords,
+        'is_completed': result.isCompleted,
+        'is_target_reached': result.isTargetReached,
+        'stars_earned': result.starsEarned,
+      });
+      unawaited(progress.loadProgress());
+      return null;
+    }
+
     final response = await game.saveResult(result);
     if (response != null) {
       unawaited(progress.loadProgress());

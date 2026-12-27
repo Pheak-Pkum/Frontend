@@ -72,9 +72,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final signedIn = context.read<AuthProvider>().isAuthenticated;
-      unawaited(
-        context.read<ProgressProvider>().loadLeaderboard(signedIn: signedIn),
-      );
+      final progress = context.read<ProgressProvider>();
+      unawaited(progress.loadProgress());
+      unawaited(progress.loadLeaderboard(signedIn: signedIn));
     });
   }
 
@@ -113,7 +113,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     await Future.wait([
       game.loadLevels(),
       if (signedIn) game.loadStats(),
-      if (signedIn) progress.loadProgress(),
+      progress.loadProgress(),
       progress.loadLeaderboard(signedIn: signedIn),
     ]);
   }
@@ -153,10 +153,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final progress = context.watch<ProgressProvider>();
     final signedIn = auth.isAuthenticated;
     final stats = signedIn ? game.stats : null;
-    final levels = HomeLevel.combine(
-      game.levels,
-      signedIn ? progress.progressFor : null,
-    );
+    final levels = HomeLevel.combine(game.levels, progress.progressFor);
     final next = HomeLevel.nextOf(levels);
     final allCleared =
         levels.isNotEmpty && levels.every((level) => level.isCompleted);

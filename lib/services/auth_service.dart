@@ -82,6 +82,33 @@ class AuthService {
     return await _apiClient.interceptor.getUserProfile();
   }
 
+  Future<Map<String, dynamic>?> mergeGuestProgress({
+    required String guestId,
+    required List<Map<String, dynamic>> results,
+  }) async {
+    final response = await _apiClient.post(
+      '/game/merge-guest',
+      body: {
+        'guest_id': guestId,
+        'results': results,
+      },
+      requireAuth: true,
+    );
+
+    if (response.statusCode == 200) {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map<String, dynamic>) {
+        return decoded;
+      }
+      throw const FormatException('Invalid merge response format');
+    }
+
+    throw http.ClientException(
+      'Failed to merge guest progress (HTTP ${response.statusCode})',
+      Uri.parse(ApiConfig.baseUrl),
+    );
+  }
+
   AuthResponse _handleAuthResponse(http.Response response) {
     if (response.statusCode == 200 || response.statusCode == 201) {
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));

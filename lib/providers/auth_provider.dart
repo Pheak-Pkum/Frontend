@@ -1,13 +1,16 @@
 import 'package:flutter/foundation.dart';
 
+import '../core/storage/guest_storage_service.dart';
 import '../models/auth_models.dart';
 import '../services/auth_service.dart';
 
 class AuthProvider extends ChangeNotifier {
-  AuthProvider({AuthService? authService})
-    : _authService = authService ?? AuthService();
+  AuthProvider({AuthService? authService, GuestStorageService? guestStorage})
+    : _authService = authService ?? AuthService(),
+      _guestStorage = guestStorage ?? GuestStorageService();
 
   final AuthService _authService;
+  final GuestStorageService _guestStorage;
 
   bool _isLoading = false;
   String? _error;
@@ -70,6 +73,22 @@ class AuthProvider extends ChangeNotifier {
       return false;
     } finally {
       _setLoading(false);
+    }
+  }
+
+  /// Merges locally saved guest progress into the signed-in account.
+  /// Failures are ignored so login/register navigation is never blocked.
+  Future<void> mergeGuestProgressIfNeeded() async {
+    if (!_isAuthenticated) return;
+    try {
+      final results = await _guestStorage.loadGuestResults();
+      if (results.isEmpty) return;
+
+      final guestId = await _guestStorage.getOrCreateGuestId();
+      await _authService.mergeGuestProgress(guestId: guestId, results: results);
+      await _guestStorage.clearGuestResults();
+    } catch (e) {
+      debugPrint('Guest progress merge failed (will retry on next login): $e');
     }
   }
 

@@ -28,7 +28,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _handleLogin() async {
+Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
     final authProvider = context.read<AuthProvider>();
     final success = await authProvider.login(
@@ -37,6 +37,9 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     if (!mounted) return;
     if (success) {
+      // Merge any saved guest progress into the signed-in account
+      await authProvider.mergeGuestProgressIfNeeded();
+      if (!mounted) return;
       Navigator.of(context).pushNamedAndRemoveUntil('/home', (_) => false);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(

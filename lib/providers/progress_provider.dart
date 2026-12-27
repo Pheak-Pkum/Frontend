@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../core/storage/guest_storage_service.dart';
 import '../features/progress/data/progress_service.dart';
 import '../features/progress/domain/progress_models.dart';
 import '../models/game_models.dart';
@@ -7,12 +8,17 @@ import '../services/game_service.dart';
 
 /// Per-level progress for the level map, plus the leaderboard.
 class ProgressProvider extends ChangeNotifier {
-  ProgressProvider({ProgressService? progressService, GameService? gameService})
-    : _progressService = progressService ?? ProgressService(),
-      _gameService = gameService ?? GameService();
+  ProgressProvider({
+    ProgressService? progressService,
+    GameService? gameService,
+    GuestStorageService? guestStorage,
+  }) : _progressService = progressService ?? ProgressService(),
+       _gameService = gameService ?? GameService(),
+       _guestStorage = guestStorage ?? GuestStorageService();
 
   final ProgressService _progressService;
   final GameService _gameService;
+  final GuestStorageService _guestStorage;
 
   List<LevelProgress> _levels = const [];
   List<LeaderboardEntry> _leaderboard = const [];
@@ -55,18 +61,53 @@ class ProgressProvider extends ChangeNotifier {
     return _levels.last;
   }
 
-  /// Fetches the signed-in player's level progress. Guests (or an expired
-  /// session) end up with no progress rather than an error.
+  /// Fetches the signed-in player's level progress, or restores saved guest
+  /// progress from [GuestStorageService] when playing as a guest.
   Future<void> loadProgress() async {
     try {
       _levels = await _progressService.getLevelProgress();
     } on NotSignedInException {
-      _levels = const [];
+      _levels = await _loadGuestLevelProgress();
     } catch (_) {
       // Keep whatever we had; the level list still works offline.
       return;
     }
     _notify();
+  }
+
+  Future<List<LevelProgress>> _loadGuestLevelProgress() async {
+    final guestResults = await _guestStorage.loadGuestResults();
+    if (guestResults.isEmpty) return const [];
+
+    final byLevel = <int, Map<String, dynamic>>{
+      for (final r in guestResults) (r['level_id'] as int): r,
+    };
+
+    final maxLevelId = byLevel.keys.reduce((a, b) => a > b ? a : b);
+    final totalLevels = maxLevelId > 6 ? maxLevelId : 6;
+
+    final restored = <LevelProgress>[];
+    for (var id = 1; id <= totalLevels; id++) {
+      final result = byLevel[id];
+      final prevCompleted =
+          id == 1 || (byLevel[id - 1]?['is_completed'] == true);
+      final isCompleted = result?['is_completed'] == true;
+
+      restored.add(
+        LevelProgress(
+          levelId: id,
+          title: 'Level $id',
+          difficulty: 'Easy',
+          targetScore: 0,
+          bestScore: (result?['score'] as int?) ?? 0,
+          bestStars: (result?['stars_earned'] as int?) ?? 0,
+          attempts: result != null ? 1 : 0,
+          isCompleted: isCompleted,
+          isUnlocked: prevCompleted || result != null,
+        ),
+      );
+    }
+    return restored;
   }
 
   Future<void> loadLeaderboard({required bool signedIn}) async {
@@ -90,11 +131,72 @@ class ProgressProvider extends ChangeNotifier {
         _myRank = null;
       }
     } else {
-      _myRank = null;
+      await _mergeGuestIntoLeaderboard();
     }
 
     _isLoadingLeaderboard = false;
     _notify();
+  }
+
+  Future<void> _mergeGuestIntoLeaderboard() async {
+    final guestResults = await _guestStorage.loadGuestResults();
+    if (guestResults.isEmpty) {
+      _myRank = null;
+      return;
+    }
+
+    // Sum best score per level and find the highest level played.
+    final bestByLevel = <int, int>{};
+    var highestLevel = 1;
+    for (final r in guestResults) {
+      final levelId = (r['level_id'] as int?) ?? 1;
+      final score = (r['score'] as int?) ?? 0;
+      if (levelId > highestLevel) highestLevel = levelId;
+      final prev = bestByLevel[levelId] ?? 0;
+      if (score > prev) bestByLevel[levelId] = score;
+    }
+
+    final totalScore = bestByLevel.values.fold<int>(0, (sum, s) => sum + s);
+    if (totalScore <= 0) {
+      _myRank = null;
+      return;
+    }
+
+    final guestEntry = LeaderboardEntry(
+      rank: 0,
+      userId: -1,
+      username: 'Guest (You)',
+      score: totalScore,
+      level: highestLevel,
+      xp: 0,
+    );
+
+    final combined = [..._leaderboard.where((e) => e.userId != -1), guestEntry]
+      ..sort((a, b) => b.score.compareTo(a.score));
+
+    var guestRank = combined.length;
+    _leaderboard = [
+      for (var i = 0; i < combined.length; i++)
+        () {
+          final e = combined[i];
+          if (e.userId == -1) guestRank = i + 1;
+          return LeaderboardEntry(
+            rank: i + 1,
+            userId: e.userId,
+            username: e.username,
+            score: e.score,
+            level: e.level,
+            xp: e.xp,
+            avatarUrl: e.avatarUrl,
+          );
+        }(),
+    ];
+
+    _myRank = MyRank(
+      rank: guestRank,
+      score: totalScore,
+      totalPlayers: _leaderboard.length,
+    );
   }
 
   /// Forget everything tied to the previous player (guest, or after sign-out).
