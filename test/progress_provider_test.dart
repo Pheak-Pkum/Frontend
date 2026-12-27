@@ -7,6 +7,8 @@ import 'package:http/testing.dart';
 
 import 'helpers/test_support.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 /// A [ProgressProvider] talking to [handler] instead of a real server.
 ProgressProvider _providerFor(
   Future<http.Response> Function(http.Request request) handler,
@@ -20,6 +22,11 @@ ProgressProvider _providerFor(
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
   group('level progress', () {
     test(
       'summarises stars, cleared levels and the next level to play',

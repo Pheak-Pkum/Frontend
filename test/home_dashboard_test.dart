@@ -15,6 +15,9 @@ import 'package:provider/provider.dart';
 
 import 'helpers/test_support.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:http/http.dart' as http;
+
 /// Pumps Home on a phone-sized screen, with the data the Home page loads first.
 /// Returns the tabs the page asked to open, in order.
 Future<List<String>> _pumpHome(
@@ -28,14 +31,27 @@ Future<List<String>> _pumpHome(
 
   final client = MockClient(serveSampleApi);
   final interceptor = MemoryInterceptor();
+  final player = auth ?? AuthProvider();
+  final progressClient = player.isAuthenticated
+      ? client
+      : MockClient((request) async {
+          if (request.url.path.contains('/progress')) {
+            return http.Response('{"detail":"Not authenticated"}', 401);
+          }
+          return serveSampleApi(request);
+        });
+
   final game = GameProvider(
     gameService: GameService(client: client, interceptor: interceptor),
   );
   final progress = ProgressProvider(
-    progressService: ProgressService(client: client, interceptor: interceptor),
+    progressService: ProgressService(
+      client: progressClient,
+      interceptor: interceptor,
+    ),
     gameService: GameService(client: client, interceptor: interceptor),
   );
-  final player = auth ?? AuthProvider();
+
   await game.loadLevels();
   if (player.isAuthenticated) {
     await game.loadStats();
@@ -68,6 +84,9 @@ Future<List<String>> _pumpHome(
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
   testWidgets(
     'a signed-in player sees their tier, stats, next level and rank',
     (tester) async {

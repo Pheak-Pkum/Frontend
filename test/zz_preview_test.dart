@@ -19,6 +19,8 @@ import 'package:provider/provider.dart';
 
 import 'helpers/test_support.dart';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 const _shotKey = ValueKey('shot');
 const _tabs = ['Home', 'Level', 'Profile'];
 late Directory _shotDirectory;
@@ -111,6 +113,10 @@ void main() {
     if (await _shotDirectory.exists()) {
       await _shotDirectory.delete(recursive: true);
     }
+  });
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
   });
 
   const phone = Size(390, 844);
