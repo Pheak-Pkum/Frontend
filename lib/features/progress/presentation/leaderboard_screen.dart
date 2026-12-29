@@ -39,7 +39,20 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     final progress = context.watch<ProgressProvider>();
     final auth = context.watch<AuthProvider>();
     final signedIn = auth.isAuthenticated;
-    final myUserId = signedIn ? auth.user?.id : null;
+
+    int? myUserId;
+    if (signedIn) {
+      myUserId = auth.user?.id;
+    } else if (progress.currentGuestUsername != null) {
+      for (final entry in progress.leaderboard) {
+        if (entry.userId < 0 &&
+            entry.username == progress.currentGuestUsername) {
+          myUserId = entry.userId;
+          break;
+        }
+      }
+    }
+
     final myRank = progress.myRank;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -75,7 +88,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 ),
               ),
             ),
-            if (signedIn && myRank?.rank != null)
+            if (myRank?.rank != null)
               ContentWidth(
                 child: YourRankBar(
                   rank: myRank!,

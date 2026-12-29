@@ -247,6 +247,20 @@ class GameService {
       return false;
     }
   }
+
+  Future<void> saveGuestResult(
+    String guestId,
+    Map<String, dynamic> payload,
+  ) async {
+    try {
+      await _apiClient.post(
+        '/game/guest-results',
+        body: {'guest_id': guestId, ...payload},
+      );
+    } catch (_) {
+      // Non-blocking: local GuestStorageService keeps the result for restore/merge.
+    }
+  }
 }
 
 class AuthException implements Exception {

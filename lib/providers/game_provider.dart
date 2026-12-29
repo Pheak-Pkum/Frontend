@@ -116,6 +116,9 @@ class GameProvider extends ChangeNotifier {
     }
   }
 
+  Future<void> saveGuestResult(String guestId, Map<String, dynamic> payload) =>
+      _gameService.saveGuestResult(guestId, payload);
+
   void _startTimer() {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {

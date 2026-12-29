@@ -30,8 +30,8 @@ Future<void> playLevel(
 
   Future<Map<String, dynamic>?> save(GameResult result) async {
     if (!auth.isAuthenticated) {
-      await guestStorage.getOrCreateGuestId();
-      await guestStorage.saveGuestResult({
+      final guestId = await guestStorage.getOrCreateGuestId();
+      final payload = {
         'level_id': result.levelId,
         'score': result.score,
         'time_spent_seconds': result.timeSpentSeconds,
@@ -40,7 +40,12 @@ Future<void> playLevel(
         'is_completed': result.isCompleted,
         'is_target_reached': result.isTargetReached,
         'stars_earned': result.starsEarned,
-      });
+      };
+      await guestStorage.saveGuestResult(payload);
+      unawaited(() async {
+        await game.saveGuestResult(guestId, payload);
+        await progress.loadLeaderboard(signedIn: false);
+      }());
       unawaited(progress.loadProgress());
       return null;
     }

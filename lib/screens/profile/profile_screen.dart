@@ -16,6 +16,7 @@ import '../../features/progress/presentation/widgets/tip_row.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/game_provider.dart';
 import '../../providers/progress_provider.dart';
+import '../../core/storage/guest_storage_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -418,6 +419,22 @@ class _GuestProfile extends StatelessWidget {
                       height: 1.25,
                     ),
                   ),
+                  const SizedBox(height: 10),
+                  FutureBuilder<String>(
+                    future: GuestStorageService().getOrCreateGuestId(),
+                    builder: (context, snapshot) {
+                      final guestId = snapshot.data;
+                      if (guestId == null) return const SizedBox.shrink();
+                      final prefix = guestId.length >= 6
+                          ? guestId.substring(0, 6)
+                          : guestId;
+                      return _HeaderChip(
+                        icon: Icons.badge_rounded,
+                        label: 'ID: Guest $prefix',
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
                   const SizedBox(height: 6),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),

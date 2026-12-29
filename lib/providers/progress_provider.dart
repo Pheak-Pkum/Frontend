@@ -35,6 +35,10 @@ class ProgressProvider extends ChangeNotifier {
   MyRank? get myRank => _myRank;
   bool get isLoadingLeaderboard => _isLoadingLeaderboard;
 
+  String? _currentGuestUsername;
+
+  String? get currentGuestUsername => _currentGuestUsername;
+
   /// True once a leaderboard request has finished successfully (stays true if a
   /// later refresh fails, so the last good board remains visible).
   bool get hasLeaderboard => _leaderboardLoaded;
@@ -73,6 +77,19 @@ class ProgressProvider extends ChangeNotifier {
       return;
     }
     _notify();
+  }
+
+  /// Ensures [currentGuestUsername] is populated for a guest session
+  /// without needing to fetch the leaderboard first.
+  Future<String> loadGuestUsername() async {
+    final guestId = await _guestStorage.getOrCreateGuestId();
+    final prefix = guestId.length >= 6 ? guestId.substring(0, 6) : guestId;
+    final guestName = 'Guest $prefix';
+    if (_currentGuestUsername != guestName) {
+      _currentGuestUsername = guestName;
+      _notify();
+    }
+    return guestName;
   }
 
   Future<List<LevelProgress>> _loadGuestLevelProgress() async {
@@ -125,85 +142,50 @@ class ProgressProvider extends ChangeNotifier {
     }
 
     if (signedIn) {
+      _currentGuestUsername = null;
       try {
         _myRank = await _progressService.getMyRank();
       } catch (_) {
         _myRank = null;
       }
     } else {
-      await _mergeGuestIntoLeaderboard();
+      final guestId = await _guestStorage.getOrCreateGuestId();
+      final prefix = guestId.length >= 6 ? guestId.substring(0, 6) : guestId;
+      final guestName = 'Guest $prefix';
+
+      _currentGuestUsername = 'Guest $prefix';
+
+      LeaderboardEntry? match;
+      for (final entry in _leaderboard) {
+        if (entry.userId < 0 && entry.username == guestName) {
+          match = entry;
+          break;
+        }
+      }
+
+      if (match != null) {
+        _myRank = MyRank(
+          rank: match.rank,
+          score: match.score,
+          totalPlayers: _leaderboard.length,
+        );
+      } else {
+        _myRank = null;
+      }
     }
 
     _isLoadingLeaderboard = false;
     _notify();
   }
 
-  Future<void> _mergeGuestIntoLeaderboard() async {
-    final guestResults = await _guestStorage.loadGuestResults();
-    if (guestResults.isEmpty) {
-      _myRank = null;
-      return;
-    }
-
-    // Sum best score per level and find the highest level played.
-    final bestByLevel = <int, int>{};
-    var highestLevel = 1;
-    for (final r in guestResults) {
-      final levelId = (r['level_id'] as int?) ?? 1;
-      final score = (r['score'] as int?) ?? 0;
-      if (levelId > highestLevel) highestLevel = levelId;
-      final prev = bestByLevel[levelId] ?? 0;
-      if (score > prev) bestByLevel[levelId] = score;
-    }
-
-    final totalScore = bestByLevel.values.fold<int>(0, (sum, s) => sum + s);
-    if (totalScore <= 0) {
-      _myRank = null;
-      return;
-    }
-
-    final guestEntry = LeaderboardEntry(
-      rank: 0,
-      userId: -1,
-      username: 'Guest (You)',
-      score: totalScore,
-      level: highestLevel,
-      xp: 0,
-    );
-
-    final combined = [..._leaderboard.where((e) => e.userId != -1), guestEntry]
-      ..sort((a, b) => b.score.compareTo(a.score));
-
-    var guestRank = combined.length;
-    _leaderboard = [
-      for (var i = 0; i < combined.length; i++)
-        () {
-          final e = combined[i];
-          if (e.userId == -1) guestRank = i + 1;
-          return LeaderboardEntry(
-            rank: i + 1,
-            userId: e.userId,
-            username: e.username,
-            score: e.score,
-            level: e.level,
-            xp: e.xp,
-            avatarUrl: e.avatarUrl,
-          );
-        }(),
-    ];
-
-    _myRank = MyRank(
-      rank: guestRank,
-      score: totalScore,
-      totalPlayers: _leaderboard.length,
-    );
-  }
-
   /// Forget everything tied to the previous player (guest, or after sign-out).
   void clear() {
-    if (_levels.isEmpty && _myRank == null) return;
+    if (_levels.isEmpty && _myRank == null && _currentGuestUsername == null) {
+      return;
+    }
     _levels = const [];
     _myRank = null;
+    _currentGuestUsername = null;
     _notify();
   }
 
