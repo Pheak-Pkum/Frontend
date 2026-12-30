@@ -112,7 +112,7 @@ class _GamePopupState extends State<GamePopup>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 2000),
+    duration: const Duration(milliseconds: 1100),
     // Keep the reading time even when the system turns animations off.
     animationBehavior: AnimationBehavior.preserve,
   );

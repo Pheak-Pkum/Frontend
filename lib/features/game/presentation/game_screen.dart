@@ -7,8 +7,10 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/custom_button.dart';
 import '../../../models/game_models.dart';
 import '../../../services/game_service.dart';
+import '../../home/presentation/home_text.dart';
 import '../../home/presentation/widgets/app_nav_bar.dart';
 import '../../levels/domain/game_level.dart';
+import '../../progress/domain/level_name.dart';
 import '../../progress/presentation/widgets/level_result_dialog.dart';
 import 'widgets/continue_dialog.dart';
 import 'widgets/game_popup.dart';
@@ -417,6 +419,15 @@ class _GameScreenState extends State<GameScreen> {
   /// Number of board columns: the level's, up to 5 so tiles stay big.
   int get _columns => min(_level.gridColumns, 5);
 
+  /// "វគ្គ ១ : គ្រួសារ និងមនុស្ស": the level number and its Khmer topic, the
+  /// same name Home shows on the level card. Just "វគ្គ ១" when there is none.
+  String get _headerTitle {
+    final unit = 'វគ្គ ${_km(_level.id)}';
+    final name = LevelName.parse(_level.title);
+    final topic = HomeText.category(name.english, name.khmer);
+    return topic == null || topic.isEmpty ? unit : '$unit : $topic';
+  }
+
   void _remember() {
     _history.add(
       _Snapshot(
@@ -798,7 +809,7 @@ class _GameScreenState extends State<GameScreen> {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      'វគ្គ ${_km(_level.id)}',
+                      _headerTitle,
                       style: AppTheme.kText(
                         size: 15,
                         weight: FontWeight.w800,

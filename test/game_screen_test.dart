@@ -358,7 +358,7 @@ void main() {
         await tester.tap(find.text('ស'));
         await tester.pump();
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 1200));
+        await tester.pump(const Duration(milliseconds: 800));
       }
 
       for (final livesLeft in [2, 1]) {
@@ -397,7 +397,7 @@ void main() {
       await tester.tap(find.text('ម')); // "កម", not "មក"
       await tester.pump();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pump(const Duration(milliseconds: 800));
 
       expect(find.text('មិនត្រឹមត្រូវ!'), findsOneWidget);
       expect(find.text('+100'), findsNothing);
@@ -468,7 +468,7 @@ void main() {
       await tester.tap(find.text('ង').last);
       await tester.pump();
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 1200));
+      await tester.pump(const Duration(milliseconds: 800));
 
       expect(find.text('មិនត្រឹមត្រូវ!'), findsOneWidget);
       expect(find.text('0'), findsOneWidget); // score pill
